@@ -1,0 +1,186 @@
+/* Forma — "Drawing set" design tokens.
+ *
+ * Build brief section 5, decision D14. These values are the same ones in
+ * LandscapeAR/LandscapeAR/DesignSystem/FormaTokens.swift — change both together.
+ *
+ * The deliverable is a drawing set, so the UI borrows its vocabulary: paper
+ * ground, ink text, one blue for every action, ochre reserved so a price change
+ * is never missed.
+ */
+
+:root {
+  /* Ground and surfaces */
+  --paper:        #F6F5F1;  /* every page sits on this, not on white */
+  --surface:      #FFFFFF;
+  --ink:          #17191C;
+  --ink-2:        #4A4F57;
+  --line:         #D9D7D0;
+
+  /* Existing-condition linework. Dashed strokes only — fails contrast as text. */
+  --existing:     #8A8F98;
+
+  /* The only action colour: buttons, selection, links, dimension strings. */
+  --blue:         #1F4FD8;
+  --blue-tint:    #E8EEFC;
+
+  /* Money changes and warnings. Reserved. Text on light only. */
+  --ochre:        #9A4D0F;
+  --ochre-tint:   #FBF0E4;
+
+  --night:        #1E2126;
+
+  /* Plan fills — drawing conventions, not theme colours. These do not invert. */
+  --plan-hardscape:       #E7E3DA;
+  --plan-hardscape-hatch: #CFC9BC;
+  --plan-bed:             #E3EBDB;
+  --plan-lawn:            #EEF2E6;
+  --plan-plant-stroke:    #3F6B3A;
+  --plan-water:           #2F7FA8;
+
+  /* Type */
+  --font-ui:   "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --text-display:  600 32px/36px var(--font-ui);
+  --text-title:    600 22px/28px var(--font-ui);
+  --text-headline: 600 17px/24px var(--font-ui);
+  --text-body:     400 16px/22px var(--font-ui);
+  --text-small:    400 14px/20px var(--font-ui);
+  --text-caption:  500 13px/18px var(--font-ui);
+
+  --display-tracking: -0.02em;
+
+  /* Spacing */
+  --space-xs:   4px;
+  --space-s:    8px;
+  --space-m:   12px;
+  --space-l:   16px;
+  --space-xl:  20px;
+  --space-xxl: 24px;
+  --space-xxxl:32px;
+  --side-padding: 20px;
+
+  /* Shape */
+  --radius-card:   14px;
+  --radius-sheet:  20px;
+  --radius-input:  10px;
+  --radius-button: 12px;
+
+  --control-height: 52px;
+  --min-touch: 44px;
+}
+
+/* Measurements, quantities and prices are monospaced with tabular figures, so
+ * columns align and digits don't jitter as a number changes. */
+.measurement,
+.quantity,
+.price {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.price { font-size: 22px; font-weight: 500; }
+.price-small { font-family: var(--font-mono); font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* Sheet labels: 11/14 medium uppercase, tracked, ink-2. */
+.sheet-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-2);
+}
+
+/* Base */
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: var(--text-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 { font: var(--text-display); letter-spacing: var(--display-tracking); margin: 0; }
+h2 { font: var(--text-title); margin: 0; }
+h3 { font: var(--text-headline); margin: 0; }
+
+a { color: var(--blue); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Cards sit on the paper with a hairline, not a shadow. Shadow is reserved for
+ * floating sheets and pills. */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: var(--space-xl);
+}
+
+.btn-primary {
+  background: var(--blue);
+  color: #fff;
+  font: 600 16px/1 var(--font-ui);
+  height: var(--control-height);
+  padding: 0 var(--space-xxl);
+  border: 0;
+  border-radius: var(--radius-button);
+  cursor: pointer;
+}
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 16px/1 var(--font-ui);
+  height: var(--control-height);
+  padding: 0 var(--space-xxl);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  cursor: pointer;
+}
+
+.input {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  height: var(--control-height);
+  padding: 0 var(--space-l);
+  font: var(--text-body);
+  color: var(--ink);
+  width: 100%;
+}
+
+.input:focus {
+  outline: 2px solid var(--blue);
+  outline-offset: -1px;
+}
+
+/* Warning: full border, never a single-sided accent. */
+.warning {
+  background: var(--ochre-tint);
+  color: var(--ink);
+  border-radius: var(--radius-card);
+  padding: var(--space-l);
+}
+
+.delta {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--ochre);
+  background: var(--ochre-tint);
+  border-radius: 999px;
+  padding: var(--space-xs) var(--space-s);
+  display: inline-block;
+}
+
+.stage-chip {
+  font: var(--text-caption);
+  color: var(--ink-2);
+  background: var(--paper);
+  border-radius: 999px;
+  padding: 6px var(--space-m);
+  display: inline-block;
+}
+
+.stage-chip--active { color: var(--blue); background: var(--blue-tint); }

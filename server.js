@@ -37,8 +37,19 @@ app.get('/health', async (req, res) => {
 // ── Routes ──────────────────────────────────────────────────
 app.use('/', require('./routes/auth'));
 app.use('/projects', require('./routes/projects'));
-app.use('/designers', require('./routes/designers'));
 app.use('/', require('./routes/scans'));
+app.use('/', require('./routes/parcels'));
+
+// The designer marketplace is retired (M0). The designer is the thing Forma
+// replaces, so a directory of them contradicts the product. Routes stay mounted
+// only when LEGACY_FEATURES=1 so nothing is deleted and the schema is untouched —
+// Raj decides deletion. See LandscapeAR/LandscapeAR/DesignSystem/LegacyFeatures.swift.
+const LEGACY_FEATURES = process.env.LEGACY_FEATURES === '1';
+if (LEGACY_FEATURES) {
+  app.use('/designers', require('./routes/designers'));
+} else {
+  app.use('/designers', (req, res) => res.redirect(301, '/'));
+}
 
 // Landing page
 app.get('/', (req, res) => {
