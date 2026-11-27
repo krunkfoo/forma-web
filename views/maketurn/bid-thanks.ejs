@@ -1,0 +1,6 @@
+<%- include('_head', { title: 'Thank you' }) %>
+<h1>Thank you</h1>
+<p class="lede">Your prices were sent. Your total is <strong><%= total %></strong>.</p>
+<p>The property manager will be in touch. To change your prices, open the link again and send again with the same email.</p>
+<div class="actions"><a class="btn ghost" href="/b/<%= encodeURIComponent(token) %>">Edit my prices</a></div>
+<%- include('_foot') %>

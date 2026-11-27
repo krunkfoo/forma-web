@@ -13,7 +13,7 @@ setInterval(() => {
   for (const [k, v] of iosOAuthStates) {
     if (v < now) iosOAuthStates.delete(k);
   }
-}, 60_000); // clean up every minute
+}, 60_000).unref(); // clean up every minute (unref: lets tests exit)
 
 // ── Rate limiters ────────────────────────────────────────────
 const loginLimiter = rateLimit({

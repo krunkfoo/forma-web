@@ -11,9 +11,20 @@ const PORT = process.env.PORT || 3000;
 // ── Middleware ──────────────────────────────────────────────
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+app.set('trust proxy', 1);  // Render sits behind a proxy; needed for per-IP rate limits
+
+// MakeTurn domains: only maketurn.ai serves the site; the others 301 to it.
+app.use((req, res, next) => {
+  const host = (req.headers.host || '').split(':')[0].toLowerCase();
+  if (!/^(www\.)?maketurn\.[a-z]+$/.test(host)) return next();
+  if (host !== 'maketurn.ai') return res.redirect(301, 'https://maketurn.ai' + req.originalUrl);
+  express.static(path.join(__dirname, 'public/maketurn'))(req, res, next);
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use(express.urlencoded({ extended: true }));
+app.use('/api/links', express.json({ limit: '1.6mb' }));  // link payloads can be large
 app.use(express.json());
 app.use(cookieParser());
 app.use(optionalAuth);  // attach req.user if token present
@@ -35,6 +46,7 @@ app.get('/health', async (req, res) => {
 });
 
 // ── Routes ──────────────────────────────────────────────────
+app.use('/', require('./routes/maketurn'));
 app.use('/', require('./routes/auth'));
 app.use('/projects', require('./routes/projects'));
 app.use('/', require('./routes/scans'));
@@ -111,9 +123,16 @@ async function start() {
     console.warn('Schema apply warning (may be fine if already exists):', err.message);
   }
 
+  try {
+    await require('./db/migrate').applyMigrations();
+  } catch (err) {
+    console.warn('Migration warning:', err.message);
+  }
+
   app.listen(PORT, () => {
     console.log(`✓ Forma web running on http://localhost:${PORT}`);
   });
 }
 
-start();
+module.exports = app;
+if (require.main === module) start();

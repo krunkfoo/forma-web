@@ -1,0 +1,50 @@
+<%- include('_head', { title: 'Approve this turnover' }) %>
+<%
+  const rooms = list(p.rooms);
+  const bids = list(p.bids);
+  const images = list(p.images).filter((i) => i && typeof i.data_url === 'string' && jpeg.test(i.data_url));
+%>
+<p class="eyebrow">Owner approval</p>
+<h1>Approve this turnover</h1>
+<p class="meta"><strong><%= p.property %></strong><% if (p.unit) { %>, unit <%= p.unit %><% } %></p>
+
+<% if (rooms.length) { %>
+<h2 style="font-size:1.4rem">Rooms</h2>
+<div class="scroll">
+  <table class="t">
+    <thead><tr><th>Room</th><th>Decision</th><th>Finish</th></tr></thead>
+    <tbody><% rooms.forEach((r) => { %><tr><td><strong><%= r.name %></strong></td><td><%= r.decision %></td><td><%= r.finish %></td></tr><% }) %></tbody>
+  </table>
+</div>
+<% } %>
+
+<% if (images.length) { %>
+<h2 style="font-size:1.4rem">Photos</h2>
+<div class="shots">
+  <% images.forEach((i) => { %><figure><img src="<%= i.data_url %>" alt="<%= i.caption %>"><figcaption><%= i.caption %></figcaption></figure><% }) %>
+</div>
+<% } %>
+
+<% if (bids.length) { %>
+<h2 style="font-size:1.4rem">Chosen bids</h2>
+<div class="scroll">
+  <table class="t">
+    <thead><tr><th>Trade</th><th>Contractor</th><th class="num">Total</th></tr></thead>
+    <tbody><% bids.forEach((b) => { %><tr><td><%= b.trade %></td><td><%= b.bidder %></td><td class="num"><%= money(b.total) %></td></tr><% }) %></tbody>
+  </table>
+</div>
+<% } %>
+
+<% if (p.total != null) { %><div class="total"><span>Total</span><span><%= money(p.total) %></span></div><% } %>
+<% if (p.completion_date) { %><p><strong>Expected completion:</strong> <%= p.completion_date %></p><% } %>
+
+<% if (error) { %><p class="err" role="alert"><%= error %></p><% } %>
+<form method="post" class="form-card" style="margin-top:20px">
+  <div class="field"><label for="name">Your name</label><input id="name" name="name" type="text" autocomplete="name" required value="<%= form.name || '' %>"></div>
+  <div class="field"><label for="comment">Comment <span class="hint">(optional)</span></label><textarea id="comment" name="comment"><%= form.comment || '' %></textarea></div>
+  <div class="actions">
+    <button class="btn" type="submit" name="decision" value="approved">Approve</button>
+    <button class="btn ghost" type="submit" name="decision" value="changes">Request changes</button>
+  </div>
+</form>
+<%- include('_foot') %>

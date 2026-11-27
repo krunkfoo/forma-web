@@ -1,0 +1,247 @@
+// MakeTurn: pilot sign-ups, share links (contractor bids, owner approvals).
+const express = require('express');
+const crypto = require('crypto');
+const rateLimit = require('express-rate-limit');
+const db = require('../db');
+
+const router = express.Router();
+
+const LINK_DAYS = 45;
+const MAX_PAYLOAD_BYTES = 1.5 * 1024 * 1024;
+const MAX_IMAGES = 6;
+const MAX_IMAGE_CHARS = 300 * 1024;
+const JPEG_DATA_URL = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+const randomToken = () => crypto.randomBytes(32).toString('base64url');
+const safeEqual = (a, b) => crypto.timingSafeEqual(Buffer.from(sha256(a)), Buffer.from(sha256(b)));
+const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);  // Express 4 ignores async rejections
+const clip = (v, n = 200) => String(v == null ? '' : v).trim().slice(0, n);
+const list = (v) => (Array.isArray(v) ? v : []);
+const money = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+};
+const limiter = (limit, windowMs) => rateLimit({
+  windowMs, limit, standardHeaders: true, legacyHeaders: false,
+  message: 'Too many requests. Please try again later.',
+});
+
+// ── Pilot sign-ups ──────────────────────────────────────────
+router.post('/pilot', limiter(10, 60 * 60 * 1000), async (req, res) => {
+  const b = req.body || {};
+  if (clip(b.website)) return res.render('maketurn/pilot-thanks');  // honeypot: drop silently
+  const name = clip(b.name);
+  const email = clip(b.email);
+  if (!name || !/^\S+@\S+\.\S+$/.test(email)) {
+    return res.status(400).render('maketurn/notice', { title: 'Check your details', message: 'Please go back and enter your name and a valid email.' });
+  }
+  const row = {
+    company: clip(b.company), role: clip(b.role), units: clip(b.units), city: clip(b.city),
+    phone_model: clip(b.phone_model), source: clip(b.source, 40),
+  };
+  try {
+    await db.query(
+      `INSERT INTO pilot_signups (name, company, role, units, city, phone_model, email, source)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [name, row.company, row.role, row.units, row.city, row.phone_model, email, row.source]
+    );
+  } catch (err) {
+    console.error('POST /pilot error', err);
+    return res.status(500).render('maketurn/notice', { title: 'Something went wrong', message: 'Please try again in a few minutes.' });
+  }
+  if (process.env.RESEND_API_KEY && process.env.NOTIFY_EMAIL) {
+    try {
+      await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: 'onboarding@resend.dev',
+          to: process.env.NOTIFY_EMAIL,
+          subject: `MakeTurn pilot sign-up: ${name}`,
+          text: [`Name: ${name}`, `Email: ${email}`, ...Object.entries(row).map(([k, v]) => `${k}: ${v}`)].join('\n'),
+        }),
+      });
+    } catch (err) {
+      console.error('[Pilot] Resend error:', err);  // sign-up is already stored
+    }
+  }
+  res.render('maketurn/pilot-thanks');
+});
+
+// ── App API (X-App-Key) ─────────────────────────────────────
+function requireAppKey(req, res, next) {
+  const key = process.env.MAKETURN_APP_KEY;
+  if (!key) return res.status(503).json({ error: 'Not configured' });
+  if (!safeEqual(req.get('X-App-Key') || '', key)) return res.status(401).json({ error: 'Unauthorized' });
+  next();
+}
+
+// Loads a link by id, 404 for unknown id or wrong X-Link-Secret (indistinguishable).
+const loadOwnedLink = wrap(async (req, res, next) => {
+  if (UUID.test(req.params.id)) {
+    const { rows } = await db.query('SELECT * FROM share_links WHERE id=$1', [req.params.id]);
+    const link = rows[0];
+    const given = Buffer.from(sha256(req.get('X-Link-Secret') || ''));
+    if (link && crypto.timingSafeEqual(given, Buffer.from(link.secret_hash))) {
+      req.link = link;
+      return next();
+    }
+  }
+  res.status(404).json({ error: 'Not found' });
+});
+
+const linkStatus = (l) => (l.revoked ? 'revoked' : new Date(l.expires_at) < new Date() ? 'expired' : 'active');
+
+function validatePayload(kind, p) {
+  if (kind === 'bid') {
+    const refs = list(p.lines).map((l) => l && l.ref);
+    if (!refs.length || refs.some((r) => typeof r !== 'string' || !r) || new Set(refs).size !== refs.length) {
+      return 'bid payload needs lines[] with unique string refs';
+    }
+  } else {
+    const images = list(p.images);
+    if (images.length > MAX_IMAGES) return `at most ${MAX_IMAGES} images`;
+    if (images.some((i) => !i || typeof i.data_url !== 'string' || i.data_url.length > MAX_IMAGE_CHARS || !JPEG_DATA_URL.test(i.data_url))) {
+      return 'images need a jpeg data_url of at most 300 KB';
+    }
+  }
+  return null;
+}
+
+router.post('/api/links', requireAppKey, async (req, res) => {
+  try {
+    const { kind, title, payload } = req.body || {};
+    if (kind !== 'bid' && kind !== 'approval') return res.status(400).json({ error: "kind must be 'bid' or 'approval'" });
+    if (typeof title !== 'string' || !title.trim()) return res.status(400).json({ error: 'title required' });
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return res.status(400).json({ error: 'payload must be an object' });
+    if (Buffer.byteLength(JSON.stringify(payload)) > MAX_PAYLOAD_BYTES) return res.status(413).json({ error: 'payload too large' });
+    const invalid = validatePayload(kind, payload);
+    if (invalid) return res.status(400).json({ error: invalid });
+
+    const id = crypto.randomUUID();
+    const token = randomToken();
+    const secret = randomToken();
+    await db.query(
+      `INSERT INTO share_links (id, kind, token_hash, secret_hash, title, payload, expires_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [id, kind, sha256(token), sha256(secret), title.trim().slice(0, 200), JSON.stringify(payload),
+       new Date(Date.now() + LINK_DAYS * 24 * 3600 * 1000)]
+    );
+    const base = (process.env.PUBLIC_BASE_URL || 'https://maketurn.ai').replace(/\/+$/, '');
+    res.status(201).json({ id, url: `${base}/${kind === 'bid' ? 'b' : 'a'}/${token}`, secret });
+  } catch (err) {
+    console.error('POST /api/links error', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+router.get('/api/links/:id', requireAppKey, loadOwnedLink, wrap(async (req, res) => {
+  const link = req.link;
+  let responses;
+  if (link.kind === 'bid') {
+    const { rows } = await db.query('SELECT * FROM bid_responses WHERE link_id=$1 ORDER BY submitted_at DESC, id DESC', [link.id]);
+    const seen = new Set();  // latest per email wins
+    responses = rows.filter((r) => {
+      const k = r.email.toLowerCase();
+      return seen.has(k) ? false : seen.add(k);
+    }).map((r) => ({
+      bidder_name: r.bidder_name, company: r.company, email: r.email, phone: r.phone,
+      line_prices: r.line_prices, total: Number(r.total), notes: r.notes, submitted_at: r.submitted_at,
+    }));
+  } else {
+    const { rows } = await db.query('SELECT name, decision, comment, submitted_at FROM approval_responses WHERE link_id=$1 ORDER BY submitted_at DESC, id DESC', [link.id]);
+    responses = rows;
+  }
+  res.json({ kind: link.kind, status: linkStatus(link), responses });
+}));
+
+router.delete('/api/links/:id', requireAppKey, loadOwnedLink, wrap(async (req, res) => {
+  await db.query('UPDATE share_links SET revoked=TRUE WHERE id=$1', [req.link.id]);
+  res.json({ status: 'revoked' });
+}));
+
+// ── Public pages (/b/:token, /a/:token) ─────────────────────
+const noStore = (req, res, next) => {
+  res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' });
+  next();
+};
+const submitLimit = limiter(30, 60 * 60 * 1000);
+
+// Finds the link for the page; renders a polite page and returns null if unusable.
+async function pageLink(kind, req, res) {
+  const { rows } = await db.query('SELECT * FROM share_links WHERE token_hash=$1 AND kind=$2', [sha256(req.params.token), kind]);
+  const link = rows[0];
+  if (!link) {
+    res.status(404).render('maketurn/notice', { title: 'Link not found', message: 'This link is not valid. Please check it or ask the sender for a new one.' });
+    return null;
+  }
+  if (linkStatus(link) !== 'active') {
+    res.status(410).render('maketurn/notice', { title: 'This link is no longer active', message: 'It has expired or was withdrawn. Please ask the sender for a new link.' });
+    return null;
+  }
+  return link;
+}
+
+router.get('/b/:token', noStore, wrap(async (req, res) => {
+  const link = await pageLink('bid', req, res);
+  if (link) res.render('maketurn/bid', { p: link.payload, list, error: null, form: {} });
+}));
+
+router.post('/b/:token', noStore, submitLimit, wrap(async (req, res) => {
+  const link = await pageLink('bid', req, res);
+  if (!link) return;
+  const b = req.body || {};
+  const lines = list(link.payload.lines);
+  const prices = {};
+  let cents = 0;
+  let bad = false;
+  lines.forEach((l, i) => {
+    const raw = String(b['price_' + i] == null ? '' : b['price_' + i]).replace(/[$,\s]/g, '');
+    if (raw === '') return;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0 || n > 1e9) { bad = true; return; }
+    prices[l.ref] = Math.round(n * 100) / 100;
+    cents += Math.round(n * 100);
+  });
+  const name = clip(b.bidder_name);
+  const email = clip(b.email);
+  let error = null;
+  if (!name || !/^\S+@\S+\.\S+$/.test(email)) error = 'Please enter your name and a valid email.';
+  else if (bad) error = 'Prices must be plain numbers, for example 450 or 450.50.';
+  else if (!Object.keys(prices).length) error = 'Please enter a price for at least one line.';
+  if (error) return res.status(400).render('maketurn/bid', { p: link.payload, list, error, form: b });
+
+  const total = cents / 100;  // computed here, never taken from the browser
+  await db.query(
+    `INSERT INTO bid_responses (link_id, bidder_name, company, email, phone, line_prices, total, notes)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [link.id, name, clip(b.company), email, clip(b.phone, 40), JSON.stringify(prices), total, clip(b.notes, 4000)]
+  );
+  res.render('maketurn/bid-thanks', { total: money(total), token: req.params.token });
+}));
+
+router.get('/a/:token', noStore, wrap(async (req, res) => {
+  const link = await pageLink('approval', req, res);
+  if (link) res.render('maketurn/approval', { p: link.payload, list, money, jpeg: JPEG_DATA_URL, error: null, form: {} });
+}));
+
+router.post('/a/:token', noStore, submitLimit, wrap(async (req, res) => {
+  const link = await pageLink('approval', req, res);
+  if (!link) return;
+  const b = req.body || {};
+  const name = clip(b.name);
+  if (!name || (b.decision !== 'approved' && b.decision !== 'changes')) {
+    return res.status(400).render('maketurn/approval', {
+      p: link.payload, list, money, jpeg: JPEG_DATA_URL, error: 'Please enter your name and choose Approve or Request changes.', form: b,
+    });
+  }
+  await db.query(
+    'INSERT INTO approval_responses (link_id, name, decision, comment) VALUES ($1,$2,$3,$4)',
+    [link.id, name, b.decision, clip(b.comment, 4000)]
+  );
+  res.render('maketurn/approval-thanks', { approved: b.decision === 'approved' });
+}));
+
+module.exports = router;

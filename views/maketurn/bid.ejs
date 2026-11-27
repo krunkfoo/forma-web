@@ -1,0 +1,73 @@
+<%- include('_head', { title: 'Price this job' }) %>
+<%
+  const lines = list(p.lines);
+  const notes = list(p.notes);
+  const checks = list(p.checks);
+%>
+<p class="eyebrow"><%= p.trade || 'Bid request' %></p>
+<h1>Price this job</h1>
+<p class="meta"><strong><%= p.property %></strong><% if (p.unit) { %>, unit <%= p.unit %><% } %><% if (p.due_date) { %><br>Please reply by <%= p.due_date %><% } %></p>
+<p class="notice" role="note">Sizes are measured by phone. Please confirm on site before a firm price.</p>
+
+<% if (error) { %><p class="err" role="alert"><%= error %></p><% } %>
+
+<form method="post" style="margin-top:20px">
+  <div class="scroll">
+    <table class="t">
+      <thead><tr><th>Ref</th><th>Room</th><th>Work</th><th>Quantity</th><th>Spec</th><th class="num">Your price ($)</th></tr></thead>
+      <tbody>
+      <% lines.forEach((l, i) => { %>
+        <tr>
+          <td><strong><%= l.ref %></strong></td>
+          <td><%= l.room %></td>
+          <td><%= l.work %></td>
+          <td><%= l.quantity %></td>
+          <td><%= l.spec %></td>
+          <td class="price"><input name="price_<%= i %>" type="text" inputmode="decimal" autocomplete="off" aria-label="Price for <%= l.ref %>" value="<%= form['price_' + i] || '' %>" data-price></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <div class="total"><span>Total</span><span id="total">$0.00</span></div>
+
+  <% if (checks.length) { %>
+    <h2 style="font-size:1.4rem">Contractor to check</h2>
+    <ul class="tick">
+      <% checks.forEach((c) => { %><li><%= c %></li><% }) %>
+    </ul>
+  <% } %>
+  <% if (notes.length) { %>
+    <h2 style="font-size:1.4rem">Notes from the manager</h2>
+    <ul>
+      <% notes.forEach((n) => { %><li><%= n %></li><% }) %>
+    </ul>
+  <% } %>
+
+  <div class="form-card">
+    <div class="field"><label for="bidder_name">Your name</label><input id="bidder_name" name="bidder_name" type="text" autocomplete="name" required value="<%= form.bidder_name || '' %>"></div>
+    <div class="field"><label for="company">Company</label><input id="company" name="company" type="text" autocomplete="organization" value="<%= form.company || '' %>"></div>
+    <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required value="<%= form.email || '' %>"></div>
+    <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" autocomplete="tel" value="<%= form.phone || '' %>"></div>
+    <div class="field"><label for="notes">Notes <span class="hint">(optional)</span></label><textarea id="notes" name="notes"><%= form.notes || '' %></textarea></div>
+    <button class="btn" type="submit">Send my prices</button>
+    <p class="small" style="margin:14px 0 0">You can send again later with the same email to update your prices.</p>
+  </div>
+</form>
+<script>
+  (function () {
+    var inputs = document.querySelectorAll('[data-price]');
+    var out = document.getElementById('total');
+    function update() {
+      var cents = 0;
+      inputs.forEach(function (el) {
+        var n = parseFloat(el.value.replace(/[$,\s]/g, ''));
+        if (isFinite(n) && n > 0) cents += Math.round(n * 100);
+      });
+      out.textContent = '$' + (cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    inputs.forEach(function (el) { el.addEventListener('input', update); });
+    update();
+  })();
+</script>
+<%- include('_foot') %>

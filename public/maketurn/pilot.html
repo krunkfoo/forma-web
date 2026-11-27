@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join the MakeTurn pilot</title> <!-- NAME -->
+<meta name="description" content="Sign up for the free MakeTurn pilot. We process your next three vacant-unit turnovers with you."> <!-- NAME -->
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="square" aria-hidden="true"><line x1="4" y1="3" x2="4" y2="21"/><line x1="4" y1="3" x2="21" y2="3"/></svg>maketurn</a> <!-- NAME -->
+    <nav aria-label="Main">
+      <ul class="nav">
+        <li><a href="index.html#how">How it works</a></li>
+        <li><a href="property-managers.html">For property managers</a></li>
+        <li><a href="index.html#sample">Sample output</a></li>
+      </ul>
+    </nav>
+    <a class="pill" href="pilot.html">Join the pilot</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero grid-bg">
+    <div class="wrap hero-grid" style="align-items:start">
+      <div>
+        <p class="eyebrow">Free pilot</p>
+        <h1>Join the pilot</h1>
+        <p class="lede">Free. We process your next three turnovers with you.</p>
+        <ul class="tick">
+          <li>Best fit: property managers and small owners with units that turn over.</li>
+          <li>You need an iPhone Pro with LiDAR. iPhone only for now.</li>
+          <li>Painters, flooring installers and homeowners can sign up too. Pick your role in the form.</li>
+          <li>See <a href="property-managers.html#offer">the pilot offer</a> for what we ask in return.</li>
+        </ul>
+      </div>
+      <div class="form-card">
+        <form action="/pilot" method="post">
+          <input type="hidden" name="source" value="pilot">
+          <div aria-hidden="true" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden">
+            <label for="p-website">Website</label>
+            <input id="p-website" name="website" type="text" tabindex="-1" autocomplete="off">
+          </div>
+          
+          <div class="field">
+            <label for="name">Name</label>
+            <input id="name" name="name" type="text" autocomplete="name" required>
+          </div>
+          <div class="field">
+            <label for="company">Company</label>
+            <input id="company" name="company" type="text" autocomplete="organization">
+          </div>
+          <div class="field">
+            <label for="role">Role</label>
+            <select id="role" name="role" required>
+              <option value="">Choose one</option>
+              <option>Property manager</option>
+              <option>Owner or landlord</option>
+              <option>Short-term rental host or manager</option>
+              <option>Hotel manager</option>
+              <option>Painter</option>
+              <option>Flooring installer</option>
+              <option>Homeowner</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="units">Units managed <span class="hint">(a rough number is fine)</span></label>
+            <input id="units" name="units" type="text" inputmode="numeric">
+          </div>
+          <div class="field">
+            <label for="city">City</label>
+            <input id="city" name="city" type="text" autocomplete="address-level2" required>
+          </div>
+          <div class="field">
+            <label for="phone">Phone model <span class="hint">(for example, iPhone 15 Pro)</span></label>
+            <input id="phone" name="phone_model" type="text" required>
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="email" required>
+          </div>
+          <button class="btn" type="submit">Send</button>
+        </form>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="foot">
+      <a class="brand" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="square" aria-hidden="true"><line x1="4" y1="3" x2="4" y2="21"/><line x1="4" y1="3" x2="21" y2="3"/></svg>maketurn</a> <!-- NAME -->
+      <ul>
+        <li><a href="pilot.html">Pilot</a></li>
+        <li><a href="property-managers.html">Property managers</a></li>
+        <li><a href="contractors.html">Contractors</a></li>
+        <li><a href="homeowners.html">Homeowners</a></li>
+      </ul>
+    </div>
+    <p>MakeTurn is in pilot. Sizes are measured by phone; contractors verify on site.</p> <!-- NAME -->
+    <p>Paint brand names and colour codes belong to their owners. This product is not affiliated with any paint brand. Colours on screen are approximate; check a sample before buying.</p>
+  </div>
+</footer>
+</body>
+</html>
