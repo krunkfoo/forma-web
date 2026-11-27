@@ -1,0 +1,56 @@
+<%
+const o = info.owner;
+const needs = limit != null && ownerTotal != null && ownerTotal > limit;
+const done = latest && latest.data.decision === 'approved';
+const sentBy = (a) => a.data.sentBy ? M.nameOf(a.data.sentBy) : null;
+const HOW = ['Phone call', 'Email reply', 'Text message', 'In person', 'Signed PDF'];
+%>
+<div class="layout" style="grid-template-columns:7fr 5fr">
+<div class="card">
+  <div class="ch"><h2>Approval status</h2><span class="sp"></span>
+    <% if (done) { %><span class="b b-ok">✓ Approved</span><% } else if (latest) { %><span class="b b-warn">◔ <%= latest.data.decision === 'changes' ? 'Owner asked for changes' : 'Waiting on owner' %></span><% } else { %><span class="b b-n">○ Not sent</span><% } %></div>
+  <% if (!approvals.length) { %>
+    <div class="empty"><b>Nothing sent to the owner yet</b>Send the approval link from the phone. If the owner already said yes, you can record it here.</div>
+  <% } else { %>
+  <ol class="tl">
+    <% approvals.forEach((a, i) => { const d = a.data; %>
+    <li class="<%= d.decision === 'approved' ? 'done' : i === 0 ? 'cur' : '' %>"><span class="dot"><%= d.decision === 'approved' ? '✓' : approvals.length - i %></span>
+      <div><b><%= d.decision === 'approved' ? 'Approved' : d.decision === 'changes' ? 'Owner asked for changes' : 'Sent, no answer yet' %></b><br>
+        <span class="muted">Sent <%= h.date(d.sentAt) %><%= sentBy(a) ? ' by ' + sentBy(a) : '' %> by <%= d.channel === 'link' ? 'link' : 'PDF' %> · <%= h.usd(d.totalCents) %></span>
+        <% if (d.decision && d.decidedAt) { %><br><span class="muted"><%= h.date(d.decidedAt) %><%= d.decidedVia === 'link' && d.decidedByName ? ' · ' + d.decidedByName + ' through the link' : '' %></span><% } %>
+        <% if (d.decidedVia === 'recorded') { %><br><span class="b b-info recbox" style="margin-top:4px">Recorded by <%= d.decidedByName || 'the manager' %>, <%= h.date(d.decidedAt || d.sentAt) %></span><% } %>
+        <% if (d.comment) { %><br><span class="small"><%= d.comment %></span><% } %></div></li>
+    <% }) %>
+  </ol>
+  <% } %>
+  <% if (!web.isViewer && !done) { %>
+  <div class="row" style="margin-top:14px">
+    <% if (canResend) { %><form class="inl" method="post" action="/app/turns/<%= t.id %>/approval/resend"><button class="btn ghost" type="submit">Resend link to <%= o && o.data.email ? o.data.name : 'the owner' %></button></form><% } %>
+  </div>
+  <details class="dd"><summary>Record an approval</summary>
+    <form method="post" action="/app/turns/<%= t.id %>/approval/record">
+      <p class="muted">Use this when the owner approved outside the link, by phone, email or in person.</p>
+      <div class="field"><label for="who">Approved by</label><input id="who" name="who" required value="<%= o ? o.data.name : '' %>"></div>
+      <div class="field"><label for="how">How they approved</label><select id="how" name="how"><%- h.options(HOW.map((x) => [x, x]), 'Email reply') %></select></div>
+      <div class="field"><label for="note">Note <span class="hint">Optional</span></label><textarea id="note" name="note" maxlength="1000"></textarea></div>
+      <div class="note i" style="margin-bottom:12px"><b>This will be logged as:</b> Recorded by <%= web.user.name || web.user.email %> on today's date. The owner did not use the link.</div>
+      <button class="btn" type="submit">Record approval</button>
+    </form>
+  </details>
+  <% } %>
+</div>
+<div class="stack">
+  <div class="card"><h2>What the owner sees</h2>
+    <table><tbody>
+      <tr><td class="muted">Owner</td><td><%= o ? o.data.name : 'Not set on the property' %></td></tr>
+      <% if (o && o.data.email) { %><tr><td class="muted">Email</td><td><%= o.data.email %></td></tr><% } %>
+      <tr><td class="muted">Turn budget</td><td class="n"><%= t.data.budget ? h.usd(t.data.budget.totalCents) : 'Not priced' %></td></tr>
+      <tr><td class="muted">Chosen bids</td><td class="small"><% if (chosen.length) { %><%= chosen.map((b) => TRADE[b.data.trade] + ': ' + b.data.bidder + ' ' + h.usd(b.data.totalCents)).join(', ') %><% } else { %>No bid chosen<% } %></td></tr>
+    </tbody></table></div>
+  <div class="note <%= needs ? '' : 'i' %>">
+    <% if (limit == null) { %><b>No approval limit is set.</b> <% if (!web.isViewer) { %><a href="/app/settings/approvals">Approval rules</a><% } %>
+    <% } else if (ownerTotal == null) { %><b>The owner's limit is <%= h.usd(limit) %>.</b> Choose bids to compare the total with it.
+    <% } else if (needs) { %><b>Owner approval needed.</b> <%= h.usd(ownerTotal) %> with markup and tax is over the <%= h.usd(limit) %> limit.
+    <% } else { %><b>Within the limit.</b> <%= h.usd(ownerTotal) %> with markup and tax is under <%= h.usd(limit) %>.<% } %></div>
+</div>
+</div>

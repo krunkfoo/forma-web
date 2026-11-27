@@ -1,0 +1,27 @@
+<%
+const ROLE_NAME = { walker: 'Walker', manager: 'Manager', regional: 'Regional manager', owner_viewer: 'Owner viewer' };
+%>
+<h2>Team &amp; roles</h2>
+<% if (!M.people.length) { %><div class="empty"><b>No team yet</b>Invite your first teammate below.</div><% } else { %>
+<div class="scrollx"><table><thead><tr><th>Name</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>
+  <% M.people.forEach((m) => { %><tr><td><b><%= m.name || m.email %></b><% if (m.name) { %><br><span class="muted small"><%= m.email %></span><% } %></td>
+    <td><% if (canEdit && m.role !== 'owner_viewer') { %>
+      <form class="row" method="post" action="/app/settings/team/<%= m.id %>"><label class="sr" for="r<%= m.id %>">Role for <%= m.email %></label>
+        <select id="r<%= m.id %>" name="role" class="sm"><%- h.options(['walker', 'manager', 'regional'].map((r) => [r, ROLE_NAME[r]]), m.role) %></select><button class="btn ghost sm" type="submit">Change</button></form>
+      <% } else { %><%= ROLE_NAME[m.role] %><% if (m.role === 'owner_viewer' && m.ownerId && M.ownerById.get(m.ownerId)) { %><br><span class="muted small"><%= M.ownerById.get(m.ownerId).data.name %></span><% } %><% } %></td>
+    <td><%- m.status === 'active' ? '<span class="b b-ok">✓ Active</span>' : '<span class="b b-info">✉ Invited</span>' %></td>
+    <td class="r"><% if (canEdit) { %><form class="inl" method="post" action="/app/settings/team/<%= m.id %>"><input type="hidden" name="remove" value="1"><button class="btn danger sm" type="submit" aria-label="Remove <%= m.email %>">Remove</button></form><% } %></td></tr>
+  <% }) %></tbody></table></div>
+<% } %>
+<% if (canEdit) { %>
+<details class="dd"><summary>Invite a teammate</summary>
+  <form method="post" action="/app/settings/team/invite">
+    <p class="muted">They get an email with a sign-in link and code. No password.</p>
+    <div class="field"><label for="iemail">Email</label><input id="iemail" name="email" type="email" required></div>
+    <div class="field"><label for="irole">Role</label><select id="irole" name="role"><%- h.options(ROLES.map((r) => [r, ROLE_NAME[r]]), 'manager') %></select></div>
+    <div class="field"><label for="iowner">Owner <span class="hint">For an owner viewer only. They see that owner's properties.</span></label>
+      <select id="iowner" name="ownerId"><%- h.options([['', M.owners.length ? 'Choose an owner' : 'Add an owner first'], ...M.owners.map((o) => [o.id, o.data.name])], '') %></select></div>
+    <button class="btn" type="submit">Send invitation</button></form></details>
+<% } %>
+<div class="grid2" style="margin-top:16px">
+  <% [['Walker', 'Scans units on the phone and pins damage. No web access.'], ['Manager', 'Runs turns, chooses bids and records approvals.'], ['Regional manager', 'Company admin. Changes rates, rules and the team.'], ['Owner viewer', 'Reads their own properties. Cannot change anything.']].forEach(([a, b]) => { %><div class="note"><b><%= a %></b><br><%= b %></div><% }) %></div>

@@ -17,8 +17,8 @@ const put = (who, cid, id, { kind = 'photo', size, hash, offset = 0 }, body) =>
 async function consented(tag) {
   const team = await t.makeTeam(tag);
   const id = stableId('settings', 'company', team.companyId);
-  const res = await push(team.regional, team.companyId, [rec('settings', id, null,
-    { scope: 'company', scopeId: team.companyId, values: { learnedRates: true, photos: { consent: { policyVersion: 'draft', acceptedAt: t.at(1), acceptedBy: team.regional.user.id } } } }, 5)]);
+  const res = await push(team.regional, team.companyId, [await t.base(team.companyId, rec('settings', id, null,
+    { scope: 'company', scopeId: team.companyId, values: { learnedRates: true, photos: { consent: { policyVersion: 'draft', acceptedAt: t.at(1), acceptedBy: team.regional.user.id } } } }, 5))]);
   assert.equal(res.body.results[0].status, 'applied');
   return team;
 }

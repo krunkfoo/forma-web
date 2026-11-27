@@ -1,0 +1,11 @@
+<%- include('_auth_top', { title: 'Check your email' }) %>
+<h1>Check your email</h1>
+<p class="muted" style="margin-top:8px">If <b><%= addr %></b> can sign in, we sent an email with a 6 digit code. It works once and expires in 15 minutes.</p>
+<form id="code-form" data-email="<%= addr %>" style="margin-top:18px">
+  <div class="field"><label for="code">6 digit code</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+  <div id="code-error" class="msg err" role="alert" hidden></div>
+  <button class="btn" style="width:100%" type="submit">Sign in</button>
+</form>
+<noscript><p class="small muted">The code form needs JavaScript. Turn it on for this page, then try again.</p></noscript>
+<p class="small muted" style="margin:16px 0 0"><a href="/app/signin">Use a different email</a></p>
+<%- include('_auth_bottom') %>

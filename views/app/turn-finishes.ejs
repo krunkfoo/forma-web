@@ -1,0 +1,21 @@
+<%
+const f = t.data.finish;
+const std = (M.companyValues.finishStandards || {});
+const choice = (std.byClass || {})[p.data.propertyClass] || (std.byClass || {}).any;
+const pack = choice && (std.packages || []).find((x) => x.id === choice.packageId);
+const SHEEN = { flat: 'Flat', eggshell: 'Eggshell', satin: 'Satin', semiGloss: 'Semi-gloss' };
+const colour = (c, sheen) => c ? `<span class="swbig" style="display:inline-block;width:28px;height:28px;border-radius:6px;vertical-align:middle;background:${/^#[0-9a-f]{3,8}$/i.test(c.hex) ? c.hex : '#fff'}" role="img" aria-label="Colour swatch"></span> ${h.esc(c.name)}, ${h.esc(c.code)}, ${h.esc(SHEEN[sheen] || sheen)}` : '<span class="muted">Not chosen</span>';
+%>
+<div class="note w" style="margin-bottom:14px"><b>Colours are approximate.</b> Screens show colour differently from real paint and flooring. Confirm with a physical sample before ordering.</div>
+<% if (!f) { %>
+  <div class="empty"><b>No finishes chosen for this turn</b>A finish package is picked on the phone when the unit is scoped.</div>
+<% } else { const s = f.frozen || {}; %>
+<div class="card"><div class="ch"><h2><%= f.packageName %></h2><span class="b b-n"><%= f.tier[0].toUpperCase() + f.tier.slice(1) %> tier</span></div>
+  <table><tbody>
+    <tr><td class="muted">Walls</td><td><%- colour(s.wallColour, s.sheen) %></td></tr>
+    <tr><td class="muted">Trim</td><td><%- colour(s.trimColour, s.trimSheen) %></td></tr>
+    <tr><td class="muted">Floor</td><td><%= [s.floorLook, s.floorMaterial && s.floorMaterial !== 'notDecided' ? s.floorMaterial : null, s.floorSize].filter(Boolean).join(', ') || 'Not chosen' %></td></tr>
+  </tbody></table></div>
+<% } %>
+<p class="small muted" style="margin-top:12px"><% if (pack) { %>The company standard for <%= p.data.propertyClass ? 'Class ' + p.data.propertyClass : 'this property' %> is <%= pack.name %>, <%= choice.tier %>. <% } else { %>No company finish standard is set for this property. <% } %>
+<% if (web.role !== 'owner_viewer') { %><a href="/app/settings/finishes">Finish standards</a><% } %></p>

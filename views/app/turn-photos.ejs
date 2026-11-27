@@ -1,0 +1,29 @@
+<%
+const photoById = new Map(info.kids.photos.map((p) => [p.id, p]));
+const pinIds = new Set(info.kids.pins.map((p) => p.data.mark.id));
+const others = info.kids.photos.filter((p) => !pinIds.has(p.id));
+const onPhone = (photo, pin) => { const n = M.nameOf((photo || pin).updatedBy); return n ? 'On ' + h.first(n) + "'s phone" : 'Still on a phone'; };
+const pending = info.pendingPhotos.length;
+const tile = (photo, caption, sub, badge, pin) => photo && photo.data.stored === true
+  ? `<img src="/app/files/${photo.id}" alt="${h.esc(caption)}" loading="lazy" style="display:block;width:100%;height:auto">`
+  : `<div class="ph no" style="height:120px;border-radius:0;border:0">${h.esc(onPhone(photo, pin))}</div>`;
+%>
+<div class="row" style="margin-bottom:12px"><span class="muted"><%= info.kids.pins.length %> <%= info.kids.pins.length === 1 ? 'pin' : 'pins' %> · <%= pending ? pending + (pending === 1 ? ' photo is' : ' photos are') + ' still on a phone' : 'all photos synced' %></span></div>
+<% if (!info.kids.pins.length && !others.length) { %>
+  <div class="empty"><b>No pins or photos yet</b>Damage pins and photos taken on the walk show here once the phone syncs.</div>
+<% } %>
+<% if (info.kids.pins.length) { %>
+<div class="photos">
+  <% info.kids.pins.forEach((pin, i) => { const m = pin.data.mark, photo = photoById.get(m.id); const r = pin.data.responsibility; %>
+  <div class="pt" style="cursor:default"><div class="pwrap"><%- tile(photo, 'Pin ' + (i + 1) + ', ' + (DAMAGE[m.kind] || 'Damage'), '', '', pin) %></div>
+    <div class="cap"><b><%= i + 1 %>. <%= DAMAGE[m.kind] || 'Damage' %></b><br><span class="muted"><%= m.note || 'No note' %></span><br>
+      <% if (r === 'tenant') { %><span class="b b-bad" style="margin-top:4px">▲ Chargeback candidate</span><% } else if (r === 'wear') { %><span class="b b-n" style="margin-top:4px">● Normal wear</span><% } else { %><span class="b b-n" style="margin-top:4px">○ Not decided</span><% } %></div></div>
+  <% }) %>
+</div>
+<% } %>
+<% if (others.length) { %>
+<h2 style="margin:20px 0 10px">Other photos</h2>
+<div class="photos"><% others.forEach((photo) => { %>
+  <div class="pt" style="cursor:default"><div class="pwrap"><%- tile(photo, photo.data.caption || 'Photo') %></div><div class="cap"><b><%= photo.data.caption || 'Photo' %></b><br><span class="muted"><%= photo.data.kind %> · <%= h.date(photo.data.takenAt) %></span></div></div>
+<% }) %></div>
+<% } %>

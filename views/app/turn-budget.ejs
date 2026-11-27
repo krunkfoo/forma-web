@@ -1,0 +1,24 @@
+<%
+const b = t.data.budget;
+const TRADE_NAME = { painting: 'Painting', flooring: 'Flooring' };
+%>
+<div class="note i" style="margin-bottom:14px"><b>Every price here comes from your rate card.</b> MakeTurn adds no prices of its own. Quantities come from the scan.
+  <% if (!web.isViewer) { %><a href="/app/settings/rates">Edit your rates</a><% } %></div>
+<% if (!b || !b.lines.length) { %>
+  <div class="empty"><b>No budget yet</b>The budget is built on the phone once rooms are scoped and the rate card has rates.</div>
+<% } else {
+  const markup = b.markupPercent != null ? Math.round(b.subtotalCents * b.markupPercent / 100) : null;
+  const tax = b.taxPercent != null ? b.totalCents - b.subtotalCents - (markup || 0) : null; %>
+<div class="card scrollx"><div class="ch"><h2>Budget at your rates</h2><span class="sp"></span><span class="muted small">Built <%= h.date(b.builtAt) %></span></div>
+<table><thead><tr><th>Trade</th><th>Room</th><th>Work</th><th class="n">Quantity</th><th class="n">Your rate</th><th class="n">Amount</th><th>Price source</th></tr></thead><tbody>
+<% ['painting', 'flooring'].forEach((tr) => { const L = b.lines.filter((l) => l.trade === tr); L.forEach((l, i) => { %>
+  <tr><td><%= i ? '' : TRADE_NAME[tr] %></td><td><%= l.room %></td><td><%= l.title %></td><td class="n"><%= h.num(l.quantity) %> <%= l.unit %></td>
+    <td class="n"><%= l.rate == null ? 'No rate' : h.usd2(l.rate) %></td><td class="n"><%= l.totalCents == null ? 'Not priced' : h.usd(l.totalCents) %></td><td><span class="b b-n">Your rate card</span></td></tr>
+<% }); }) %>
+</tbody><tfoot>
+  <tr><td colspan="5" class="r" style="font-weight:600">Subtotal</td><td class="n"><%= h.usd(b.subtotalCents) %></td><td></td></tr>
+  <% if (markup != null) { %><tr><td colspan="5" class="r" style="font-weight:600;border-top:0">Company markup <%= b.markupPercent %>%</td><td class="n" style="border-top:0"><%= h.usd(markup) %></td><td style="border-top:0"><span class="b b-n">Your setting</span></td></tr><% } %>
+  <% if (tax != null) { %><tr><td colspan="5" class="r" style="font-weight:600;border-top:0">Tax <%= b.taxPercent %>%</td><td class="n" style="border-top:0"><%= h.usd(tax) %></td><td style="border-top:0"><span class="b b-n">Your setting</span></td></tr><% } %>
+  <tr><td colspan="5" class="r" style="font-size:15px">Turn budget</td><td class="n" style="font-size:15px"><%= h.usd(b.totalCents) %></td><td></td></tr>
+</tfoot></table></div>
+<% } %>

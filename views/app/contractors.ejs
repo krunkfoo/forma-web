@@ -1,0 +1,32 @@
+<%- include('_top') %>
+<%
+const insBadge = (d) => d == null ? '<span class="b b-n">○ No date on file</span>' : d < 0 ? `<span class="b b-bad">✕ Expired ${h.dd(-d)} ago</span>` : d <= 30 ? `<span class="b b-warn">⚠ Expires in ${h.dd(d)}</span>` : '<span class="b b-ok">✓ Insured</span>';
+%>
+<div class="ph-head"><div><h1>Contractors</h1><div class="sub"><%= total %> <%= total === 1 ? 'contractor' : 'contractors' %></div></div></div>
+<div class="row" style="margin-bottom:12px"><div class="seg" role="group" aria-label="Trade">
+  <% [['', 'All'], ['painting', 'Painting'], ['flooring', 'Flooring']].forEach(([k, l]) => { %><a class="btn sm <%= trade === k ? '' : 'ghost' %>" href="/app/contractors<%= k ? '?trade=' + k : '' %>"<%- trade === k ? ' aria-current="page"' : '' %>><%= l %></a><% }) %></div></div>
+<% if (!rows.length) { %>
+  <div class="empty"><b>No contractors<%= trade ? ' in this trade' : ' yet' %></b>Add the painters and flooring crews you use. Bids they send through your links show up here.</div>
+<% } else { %>
+<div class="card scrollx" style="padding:4px 8px"><table>
+  <thead><tr><th>Contractor</th><th>Trade</th><th>Insurance</th><th class="n">Bids won</th><th class="n">Average against your rate card</th><th></th></tr></thead>
+  <tbody><% rows.forEach((r) => { %><tr><td><b><%= r.v.name %></b><br><span class="muted small"><%= r.v.email || 'No email' %></span></td>
+    <td><%= r.v.trade === 'painting' ? 'Painting' : 'Flooring' %></td><td><%- insBadge(r.days) %></td>
+    <td class="n"><%= r.won %> of <%= r.submitted %></td>
+    <td class="n"><% if (r.vs == null) { %><span class="muted">No bids to compare</span><% } else if (r.vs === 0) { %><span class="b b-n">● Same</span><% } else { %><span class="b <%= r.vs < 0 ? 'b-ok' : 'b-warn' %>"><%= r.vs < 0 ? '▼' : '▲' %> <%= Math.abs(r.vs) %>% <%= r.vs < 0 ? 'below' : 'above' %></span><% } %></td>
+    <td class="r"><% if (web.isRegional) { %><form class="inl" method="post" action="/app/contractors/<%= r.v.id %>/remove"><button class="btn danger sm" type="submit" aria-label="Remove <%= r.v.name %>">Remove</button></form><% } %></td></tr><% }) %></tbody></table></div>
+<p class="small muted">"Average against your rate card" compares each bid with your own rates for the lines it covers.</p>
+<% } %>
+<% if (web.isRegional) { %>
+<details class="dd"><summary>Add a contractor</summary>
+  <form method="post" action="/app/contractors">
+    <div class="grid2"><div class="field"><label for="cname">Name</label><input id="cname" name="name" required></div>
+      <div class="field"><label for="ctrade">Trade</label><select id="ctrade" name="trade"><option value="painting">Painting</option><option value="flooring">Flooring</option></select></div>
+      <div class="field"><label for="cemail">Email <span class="hint">Optional</span></label><input id="cemail" name="email" type="email"></div>
+      <div class="field"><label for="cphone">Phone <span class="hint">Optional</span></label><input id="cphone" name="phone"></div>
+      <div class="field"><label for="cins">Insurance expires <span class="hint">Optional</span></label><input id="cins" name="insuranceExpires" type="date"></div></div>
+    <button class="btn" type="submit">Add contractor</button>
+  </form>
+</details>
+<% } else { %><p class="small muted">A regional manager adds and removes contractors.</p><% } %>
+<%- include('_bottom') %>

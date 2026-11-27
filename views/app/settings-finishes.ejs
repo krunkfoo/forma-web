@@ -1,0 +1,18 @@
+<%
+const fs = v.finishStandards || {};
+const packs = fs.packages || [];
+const TIER = { budget: 'Budget', standard: 'Standard', upgrade: 'Upgrade' };
+const choices = [['', 'No standard'], ...packs.flatMap((p) => ['budget', 'standard', 'upgrade'].map((t) => [p.id + '|' + t, p.name + ', ' + TIER[t]]))];
+%>
+<h2>Finish standards by property class</h2>
+<p class="muted">The starting finishes for a new scope. Colours are approximate and not tied to any brand.</p>
+<% if (!packs.length) { %>
+  <div class="empty"><b>No finish packages yet</b>Packages are made on the phone, then you can pick a standard for each class here.</div>
+<% } else { %>
+<form method="post" action="/app/settings/finishes"><fieldset class="fs" <%= canEdit ? '' : 'disabled' %>>
+  <% [['A', 'Class A'], ['B', 'Class B'], ['C', 'Class C'], ['any', 'Any class']].forEach(([c, l]) => { const cur = (fs.byClass || {})[c]; %>
+  <div class="card" style="margin-bottom:12px"><div class="ch"><h3><%= l %></h3><span class="muted small"><%= c === 'any' ? 'Used when a property has no class.' : '' %></span></div>
+    <div class="field"><label for="std<%= c %>">Package and tier</label><select id="std<%= c %>" name="std_<%= c %>"><%- h.options(choices, cur ? cur.packageId + '|' + cur.tier : '') %></select></div></div>
+  <% }) %>
+  <% if (canEdit) { %><button class="btn" type="submit">Save changes</button><% } %></fieldset></form>
+<% } %>

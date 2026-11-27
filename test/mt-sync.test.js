@@ -117,7 +117,7 @@ test('the role table: every role against every type', async () => {
   let sec = 50;
   for (const role of ['walker', 'manager', 'regional']) {
     for (const [name, make] of Object.entries(makers)) {
-      const res = await push(team[role], team.companyId, [make(sec++)]);
+      const res = await push(team[role], team.companyId, [await t.base(team.companyId, make(sec++))]);
       assert.equal(res.status, 200);
       const r = res.body.results[0];
       if (allowed[role].includes(name)) assert.equal(r.status, 'applied', `${role} ${name}: ${JSON.stringify(r)}`);
@@ -144,7 +144,7 @@ test('choosing a bid unchooses the others of that turn and trade, and nothing el
   const [b1, b2, b3, b4] = [bid(a.turn, 'painting', true, 2), bid(a.turn, 'painting', false, 2), bid(a.turn, 'flooring', true, 2), bid(b.turn, 'painting', true, 2)];
   await push(team.manager, team.companyId, [b1, b2, b3, b4]);
   const cursor = (await pull(team.manager, team.companyId)).body.cursor;
-  const res = await push(team.manager, team.companyId, [{ ...b2, updatedAt: at(5), data: { ...b2.data, chosen: true } }]);
+  const res = await push(team.manager, team.companyId, [await t.base(team.companyId, { ...b2, updatedAt: at(5), data: { ...b2.data, chosen: true } })]);
   assert.deepEqual(statuses(res), ['applied']);
   const all = await pullAll(team.manager, team.companyId);
   assert.deepEqual([b1, b2, b3, b4].map((x) => all.get(x.id).data.chosen), [false, true, true, true]);
@@ -166,7 +166,7 @@ test('server-owned fields: approval decisions, link bid prices, link urls and th
   assert.equal((await get(ap)).data.channel, 'pdf');
   await mt.putRecord(null, cid, { id: ap, type: 'approval', parentId: turn, updatedAt: new Date(), updatedBy: null, deletedAt: null,
     data: { channel: 'link', sentAt: at(1), decision: 'approved', decidedAt: at(3), decidedByName: 'Olive', decidedVia: 'link', comment: 'ok' } });
-  await push(team.manager, cid, [rec('approval', ap, turn, { channel: 'link', sentAt: at(1), totalCents: 5, decision: 'changes', decidedByName: 'Me', comment: 'forged' }, 30)]);
+  await push(team.manager, cid, [await t.base(cid, rec('approval', ap, turn, { channel: 'link', sentAt: at(1), totalCents: 5, decision: 'changes', decidedByName: 'Me', comment: 'forged' }, 30))]);
   const apNow = (await get(ap)).data;
   assert.deepEqual([apNow.decision, apNow.decidedByName, apNow.comment, apNow.decidedVia, apNow.totalCents], ['approved', 'Olive', 'ok', 'link', 5]);
 
@@ -174,7 +174,7 @@ test('server-owned fields: approval decisions, link bid prices, link urls and th
   const lb = uuid();
   await mt.putRecord(null, cid, { id: lb, type: 'bid', parentId: turn, updatedAt: new Date(), updatedBy: null, deletedAt: null,
     data: { trade: 'painting', source: 'link', bidder: 'Pat', totalCents: 50000, chosen: false, lines: [] } });
-  res = await push(team.manager, cid, [rec('bid', lb, turn, { trade: 'painting', source: 'link', bidder: 'Pat', totalCents: 1, chosen: true, lines: [] }, 40)]);
+  res = await push(team.manager, cid, [await t.base(cid, rec('bid', lb, turn, { trade: 'painting', source: 'link', bidder: 'Pat', totalCents: 1, chosen: true, lines: [] }, 40))]);
   assert.equal(res.body.results[0].status, 'applied');
   const lbNow = (await get(lb)).data;
   assert.deepEqual([lbNow.totalCents, lbNow.chosen], [50000, true]);
@@ -251,4 +251,57 @@ test('seq strictly increases and pagination returns every row exactly once', asy
   const { rows } = await db.query('SELECT seq FROM mt_records WHERE company_id=$1', [team.companyId]);
   const seqs = rows.map((r) => Number(r.seq)).sort((x, y) => x - y);
   assert.ok(seqs.every((s, i) => i === 0 || s > seqs[i - 1]), 'unique and increasing');
+});
+
+// ── baseUpdatedAt: web-owned fields ─────────────────────────
+test('a stale assigneeId push is rejected with the server copy, and the server value is kept', async () => {
+  const team = await t.makeTeam('base1');
+  const { unit, turn } = await t.makeTurn(team.manager, team.companyId, 1);
+  const web = uuid(), phone = uuid();
+  const mine = await t.base(team.companyId, rec('turn', turn, unit, { number: 1, assigneeId: web }, 5));
+  assert.equal((await push(team.manager, team.companyId, [mine])).body.results[0].status, 'applied');
+  for (const stale of [rec('turn', turn, unit, { number: 1, assigneeId: phone }, 9),
+    rec('turn', turn, unit, { number: 1, assigneeId: phone }, 9, { baseUpdatedAt: at(1) })]) {
+    const r = (await push(team.walker, team.companyId, [stale])).body.results[0];
+    assert.equal(r.status, 'stale', JSON.stringify(r));
+    assert.equal(r.record.data.assigneeId, web, 'the server copy comes back');
+  }
+  assert.equal((await pullAll(team.walker, team.companyId)).get(turn).data.assigneeId, web);
+});
+
+test('a phone-only edit of a turn keeps the web assigneeId and chosen bid', async () => {
+  const team = await t.makeTeam('base2');
+  const cid = team.companyId;
+  const { unit, turn } = await t.makeTurn(team.manager, cid, 1);
+  const web = uuid(), bid = uuid();
+  await push(team.manager, cid, [rec('bid', bid, turn, { trade: 'painting', source: 'manual', chosen: true }, 2)]);
+  await push(team.manager, cid, [await t.base(cid, rec('turn', turn, unit, { number: 1, assigneeId: web, startedWorkAt: at(3) }, 5))]);
+  // the phone never saw the web's fields: it sends the turn without them, and the bid with chosen false
+  const res = await push(team.walker, cid, [rec('turn', turn, unit, { number: 2 }, 9)]);
+  assert.equal(res.body.results[0].status, 'applied', JSON.stringify(res.body));
+  const resBid = await push(team.manager, cid, [rec('bid', bid, turn, { trade: 'painting', source: 'manual', bidder: 'Ace' }, 9)]);
+  assert.equal(resBid.body.results[0].status, 'applied');
+  const all = await pullAll(team.walker, cid);
+  assert.deepEqual([all.get(turn).data.number, all.get(turn).data.assigneeId, all.get(turn).data.startedWorkAt], [2, web, at(3)]);
+  assert.deepEqual([all.get(bid).data.bidder, all.get(bid).data.chosen], ['Ace', true]);
+  // a phone push that sends the old web values back unchanged is also a phone-only edit
+  const same = await push(team.walker, cid, [rec('turn', turn, unit, { number: 3, assigneeId: web, startedWorkAt: at(3) }, 10)]);
+  assert.equal(same.body.results[0].status, 'applied');
+});
+
+test('a correct baseUpdatedAt lets a web-owned change through; a stale one does not', async () => {
+  const team = await t.makeTeam('base3');
+  const cid = team.companyId;
+  const { unit, turn } = await t.makeTurn(team.manager, cid, 1);
+  const first = (await pullAll(team.walker, cid)).get(turn);
+  const who = uuid();
+  let r = (await push(team.walker, cid, [rec('turn', turn, unit, { number: 1, doneAt: at(4), doneBy: who }, 5, { baseUpdatedAt: first.updatedAt })])).body.results[0];
+  assert.equal(r.status, 'applied', JSON.stringify(r));
+  assert.equal((await pullAll(team.walker, cid)).get(turn).data.doneBy, who);
+  r = (await push(team.walker, cid, [rec('turn', turn, unit, { number: 1, doneAt: at(6), doneBy: who }, 7, { baseUpdatedAt: first.updatedAt })])).body.results[0];
+  assert.equal(r.status, 'stale', 'the base is now an old copy');
+  // null clears a web-owned field
+  const now = (await pullAll(team.walker, cid)).get(turn);
+  r = (await push(team.walker, cid, [rec('turn', turn, unit, { number: 1, doneAt: null, doneBy: null }, 8, { baseUpdatedAt: now.updatedAt })])).body.results[0];
+  assert.equal(r.status, 'applied');
 });

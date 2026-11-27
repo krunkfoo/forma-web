@@ -1,0 +1,31 @@
+<%- include('_top') %>
+<div class="ph-head"><div><h1>Owners</h1><div class="sub"><%= M.owners.length %> <%= M.owners.length === 1 ? 'owner' : 'owners' %> · <%= waiting.length %> <%= waiting.length === 1 ? 'approval' : 'approvals' %> waiting</div></div></div>
+<div class="stack">
+  <div class="card scrollx"><div class="ch"><h2>Waiting on owners</h2></div>
+  <% if (!waiting.length) { %><div class="empty"><b>Nothing waiting</b>Every approval sent to an owner has an answer.</div><% } else { %>
+  <table><thead><tr><th>Turn</th><th>Owner</th><th class="n">Amount</th><th>Waiting</th><th></th></tr></thead><tbody>
+    <% waiting.forEach((i) => { %><tr><td><a href="/app/turns/<%= i.turn.id %>/owner"><b><%= i.property.data.name %> · <%= i.unit.data.name %></b></a></td>
+      <td><%= i.owner ? i.owner.data.name : 'Not set' %></td><td class="n"><%= h.usd(i.awaitingCents) %></td><td><%= i.days == null ? 'Not known' : h.dd(i.days) %></td>
+      <td class="r"><a class="btn ghost sm" href="/app/turns/<%= i.turn.id %>/owner">Record or resend</a></td></tr><% }) %></tbody></table><% } %></div>
+
+  <div class="card scrollx" style="padding:4px 8px">
+  <% if (!M.owners.length) { %><div class="empty" style="margin:12px"><b>No owners yet</b>Add an owner, then set an owner on each property on the phone or in a CSV import.</div><% } else { %>
+  <table><thead><tr><th>Owner</th><th>Contact</th><th>Properties</th><th class="n">Approval limit</th><th></th></tr></thead><tbody>
+    <% M.owners.forEach((o) => { const props = M.properties.filter((p) => p.data.ownerId === o.id); %>
+    <tr><td><b><%= o.data.name %></b></td><td><%= o.data.email || 'No email' %><% if (o.data.phone) { %><br><span class="muted small"><%= o.data.phone %></span><% } %></td>
+      <td><% if (!props.length) { %><span class="muted">None yet</span><% } %><% props.forEach((p) => { %><a href="/app/properties/<%= p.id %>"><%= p.data.name %></a><br><% }) %></td>
+      <td class="n"><%= o.data.approvalThresholdCents != null ? h.usd(o.data.approvalThresholdCents) : (company.approvalThresholdCents != null ? 'Company ' + h.usd(company.approvalThresholdCents) : 'Not set') %></td>
+      <td class="r"><details class="dd" style="text-align:left;margin:0"><summary>Edit limit</summary>
+        <form method="post" action="/app/owners/<%= o.id %>"><div class="field"><label for="l<%= o.id %>">Approval limit in dollars</label>
+          <input id="l<%= o.id %>" name="limit" type="number" min="0" step="0.01" value="<%= h.centsValue(o.data.approvalThresholdCents) %>" placeholder="Use the company setting"></div>
+          <button class="btn sm" type="submit">Save</button></form></details></td></tr>
+    <% }) %></tbody></table><% } %></div>
+
+  <details class="dd"><summary>Add an owner</summary>
+    <form method="post" action="/app/owners"><div class="grid3">
+      <div class="field"><label for="oname">Name</label><input id="oname" name="name" required></div>
+      <div class="field"><label for="oemail">Email <span class="hint">Optional</span></label><input id="oemail" name="email" type="email"></div>
+      <div class="field"><label for="ophone">Phone <span class="hint">Optional</span></label><input id="ophone" name="phone"></div></div>
+      <button class="btn" type="submit">Add owner</button></form></details>
+</div>
+<%- include('_bottom') %>

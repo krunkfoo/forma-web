@@ -51,6 +51,7 @@ app.use('/', require('./routes/maketurn'));
 app.use('/api/mt', require('./routes/mtAuth'));
 app.use('/api/mt', require('./routes/mtSync'));
 app.use('/api/mt', require('./routes/mtFiles'));
+app.use('/app', require('./routes/mtWeb'));
 app.use('/', require('./routes/auth'));
 app.use('/projects', require('./routes/projects'));
 app.use('/', require('./routes/scans'));

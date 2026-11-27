@@ -1,0 +1,37 @@
+<%- include('_top') %>
+<%
+const OVR = [['approvalThresholdCents', 'Owner approval above', 'cents'], ['bidsRequiredAboveCents', 'Bids required above', 'cents'], ['bidsRequiredCount', 'Bids required', 'int'], ['bidDeadlineDays', 'Bid deadline in days', 'int']];
+const shown = (key, kind, v) => (v == null ? 'Not set' : kind === 'cents' ? h.usd(v) : String(v));
+%>
+<div class="crumbs"><a href="/app/properties">Properties</a> / <%= p.data.name %></div>
+<div class="ph-head"><div><h1><%= p.data.name %></h1>
+  <div class="sub"><%= units.length %> units · <%= plans.length %> floor plans · <%= p.data.propertyClass ? 'Class ' + p.data.propertyClass : 'No class set' %> · Owner: <%= owner ? owner.data.name : 'Not set' %></div></div></div>
+<div class="stack">
+  <div class="card"><div class="ch"><h2>Floor plans</h2><span class="muted small">A plan is scanned once and gives matching units their starting layout.</span></div>
+  <% if (!plans.length) { %><div class="empty"><b>No floor plans yet</b>Scan a unit on the phone to make the first one.</div><% } else { %>
+  <div class="grid3"><% plans.forEach((f) => { const n = units.filter((x) => x.plan && x.plan.id === f.id).length; const scanned = (f.data.scans || []).length; %>
+    <div class="card" style="padding:12px"><b><%= f.data.name %></b><br><span class="muted"><%= [f.data.beds != null ? f.data.beds + ' bed' : null, f.data.baths != null ? f.data.baths + ' bath' : null].filter(Boolean).join(', ') || 'Size not set' %></span><br><span class="muted"><%= n %> <%= n === 1 ? 'unit' : 'units' %></span>
+      <div style="margin-top:8px"><% if (scanned) { %><span class="b b-ok">✓ <%= scanned %> <%= scanned === 1 ? 'scan' : 'scans' %></span><% } else { %><span class="b b-warn">⚠ Not scanned</span><% } %></div></div>
+  <% }) %></div><% } %></div>
+
+  <div class="card scrollx"><div class="ch"><h2>Units</h2><span class="muted small"><%= units.length %> units</span></div>
+  <% if (!units.length) { %><div class="empty"><b>No units yet</b>Units come from the phone or a CSV import.</div><% } else { %>
+  <table><thead><tr><th>Unit</th><th>Plan</th><th>Status</th><th>Last turn finished</th></tr></thead><tbody>
+    <% units.forEach((x) => { %><tr><td><% if (x.info) { %><a href="/app/turns/<%= x.info.turn.id %>/scope"><b><%= x.u.data.name %></b></a><% } else { %><b><%= x.u.data.name %></b><% } %></td>
+      <td><%= x.plan ? x.plan.data.name : 'Not set' %></td>
+      <td><% if (x.info) { %><%- h.chip(x.info.status) %><% } else { %><span class="b b-n">○ No turn started</span><% } %></td>
+      <td><%= x.lastDone ? h.date(x.lastDone) : 'Never' %></td></tr><% }) %></tbody></table><% } %></div>
+
+  <div class="card"><div class="ch"><h2>Settings for this property</h2><span class="muted small">Leave a box blank to use the company setting.</span></div>
+  <% if (web.isViewer) { %>
+    <table><tbody><% OVR.forEach(([k, l, kind]) => { %><tr><td><%= l %></td><td class="n"><%= own[k] != null ? shown(k, kind, own[k]) : 'Company setting: ' + shown(k, kind, company[k]) %></td></tr><% }) %></tbody></table>
+  <% } else { %>
+  <form method="post" action="/app/properties/<%= p.id %>/settings">
+    <% OVR.forEach(([k, l, kind]) => { %><div class="field"><label for="o_<%= k %>"><%= l %><%= kind === 'cents' ? ' (dollars)' : '' %></label>
+      <input id="o_<%= k %>" name="<%= k %>" type="number" min="0" step="<%= kind === 'cents' ? '0.01' : '1' %>" style="width:140px" value="<%= kind === 'cents' ? h.centsValue(own[k]) : (own[k] ?? '') %>" placeholder="Using company setting">
+      <div class="hint">Company setting: <%= shown(k, kind, company[k]) %></div></div><% }) %>
+    <button class="btn" type="submit">Save changes</button>
+  </form>
+  <% } %></div>
+</div>
+<%- include('_bottom') %>

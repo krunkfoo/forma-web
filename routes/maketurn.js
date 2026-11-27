@@ -5,7 +5,8 @@ const rateLimit = require('express-rate-limit');
 const db = require('../db');
 const mt = require('../db/mt');
 const { requireMtSession, requireMember } = require('../middleware/mtAuth');
-const { stableId } = require('../lib/stableId');
+const { stableId, lowerIds } = require('../lib/stableId');
+const authRoutes = require('./mtAuth');
 
 const router = express.Router();
 
@@ -106,6 +107,10 @@ function validatePayload(kind, p) {
     if (!refs.length || refs.some((r) => typeof r !== 'string' || !r) || new Set(refs).size !== refs.length) {
       return 'bid payload needs lines[] with unique string refs';
     }
+    // Optional, so a link bid can teach learned rates. The older name rate_key is accepted too.
+    const odd = bidLines(p).some((l) => (l.rateKey != null && typeof l.rateKey !== 'string')
+      || (l.rate_key != null && typeof l.rate_key !== 'string') || (l.qty != null && !Number.isFinite(l.qty)));
+    if (odd) return 'line rateKey must be a string and qty a number';
   } else {
     const images = list(p.images);
     if (images.length > MAX_IMAGES) return `at most ${MAX_IMAGES} images`;
@@ -183,6 +188,7 @@ const turnOf = async (companyId, turnId) => {
 
 router.post('/api/mt/links', requireMtSession, requireMember('manager', 'regional'), wrap(async (req, res) => {
   const b = req.body || {};
+  b.turnId = lowerIds(b.turnId);
   if (!await turnOf(req.companyId, b.turnId)) return res.status(404).json({ error: 'turn not found' });
   const problem = linkProblem(b);
   if (problem) return res.status(problem.status).json({ error: problem.error });
@@ -212,7 +218,8 @@ router.post('/api/mt/links', requireMtSession, requireMember('manager', 'regiona
 
 // Attaches a link made before turns existed to a turn, and copies its earlier answers into records.
 router.post('/api/mt/links/bind', requireMtSession, requireMember('manager', 'regional'), wrap(async (req, res) => {
-  const { linkId, secret, turnId } = req.body || {};
+  const { secret } = req.body || {};
+  const linkId = lowerIds((req.body || {}).linkId), turnId = lowerIds((req.body || {}).turnId);
   const { rows } = UUID.test(String(linkId)) ? await db.query('SELECT * FROM share_links WHERE id=$1', [linkId]) : { rows: [] };
   const link = rows[0];
   if (!link || typeof secret !== 'string' || !crypto.timingSafeEqual(Buffer.from(sha256(secret)), Buffer.from(link.secret_hash))) {
@@ -247,7 +254,8 @@ router.post('/api/mt/approvals/:id/record', requireMtSession, requireMember('man
   const b = req.body || {};
   const name = clip(b.name);
   if ((b.decision !== 'approved' && b.decision !== 'changes') || !name) return res.status(400).json({ error: 'decision and name required' });
-  const stored = UUID.test(req.params.id) && await mt.getRecord(null, req.companyId, req.params.id);
+  const approvalId = req.params.id.toLowerCase();
+  const stored = UUID.test(approvalId) && await mt.getRecord(null, req.companyId, approvalId);
   if (!stored || stored.type !== 'approval' || stored.deleted_at) return res.status(404).json({ error: 'approval not found' });
   const data = { ...stored.data, decision: b.decision, decidedAt: new Date().toISOString(), decidedByName: name, decidedVia: 'recorded' };
   if (clip(b.comment, 4000)) data.comment = clip(b.comment, 4000); else delete data.comment;
@@ -289,8 +297,15 @@ async function pageLink(kind, req, res) {
   return link;
 }
 
-// The emailed sign-in link. On a phone with the app it opens the app; a browser lands here.
-router.get('/signin/:token', noStore, (req, res) => {
+// Lets iOS open /signin/* links in the app: team id 24UFTRG8C3 and bundle id com.raj.LandscapeAR (the app's
+// PRODUCT_BUNDLE_IDENTIFIER). Served as plain JSON with no redirect, as Apple requires.
+router.get('/.well-known/apple-app-site-association', (req, res) => {
+  res.json({ applinks: { apps: [], details: [{ appID: '24UFTRG8C3.com.raj.LandscapeAR', paths: ['/signin/*'] }] } });
+});
+
+// The emailed sign-in link. On a phone with the app it opens the app. A desktop browser is signed in to the web
+// (routes/mtAuth.js); a phone browser lands on this notice.
+router.get('/signin/:token', noStore, authRoutes.browserSignin, (req, res) => {
   res.render('maketurn/notice', { title: 'Sign in to MakeTurn', message: 'Open MakeTurn on your phone and enter the 6-digit code from the email.' });
 });
 
@@ -350,6 +365,7 @@ router.post('/b/:token', noStore, submitLimit, wrap(async (req, res) => {
       await insert(txQuery(c));
       await mt.recordBidResponse(c, binding.company_id, binding.turn_id, link, {
         bidder_name: name, company: clip(b.company), email, phone: clip(b.phone, 40), line_prices: prices, total, notes: clip(b.notes, 4000), submitted_at: new Date(),
+        revision_id: currentRev || null, excluded_refs: excludedRefs, line_notes: lineNotes, exclusions,
       });
     });
   }

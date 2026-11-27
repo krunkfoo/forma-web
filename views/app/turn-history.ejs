@@ -1,0 +1,12 @@
+<div class="card scrollx">
+  <div class="ch"><h2>Turns for <%= p.data.name %> · <%= u.data.name %></h2></div>
+  <table><thead><tr><th>Turn</th><th>Opened</th><th>Status</th><th>Finish</th><th class="n">Cost</th><th></th></tr></thead><tbody>
+  <% past.forEach((x) => { %>
+    <tr><td><b>Turn <%= x.turn.data.number %></b> <%- x.turn.id === t.id ? '<span class="tag">This one</span>' : '' %></td>
+      <td><%= h.date(x.turn.data.openedAt) %></td><td><%- h.chip(x.status) %></td>
+      <td class="muted"><%= x.turn.data.finish ? x.turn.data.finish.packageName + ', ' + x.turn.data.finish.tier : 'Not recorded' %></td>
+      <td class="n"><%= x.cost == null ? 'Not priced' : h.usd(x.cost) %> <span class="muted small"><%= x.costFrom || '' %></span></td>
+      <td><% if (x.turn.id !== t.id) { %><a class="btn ghost sm" href="/app/turns/<%= x.turn.id %>/scope">View</a><% } %></td></tr>
+  <% }) %>
+  </tbody></table>
+</div>

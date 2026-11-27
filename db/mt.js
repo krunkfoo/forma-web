@@ -3,7 +3,7 @@
 // requireMember, never from a request body. Functions take an optional transaction client `c`.
 const { isDeepStrictEqual } = require('util');
 const db = require('./index');
-const { stableId } = require('../lib/stableId');
+const { stableId, lowerIds } = require('../lib/stableId');
 
 const exec = (c, sql, params) => (c || db).query(sql, params);
 const iso = (d) => (d == null ? null : new Date(d).toISOString());
@@ -54,6 +54,12 @@ async function putRecord(c, companyId, r) {
   return envelope(await getRow(c, companyId, r.id));
 }
 
+// Every record of the company, for the web board. Deleted ones are included; callers skip them.
+async function listRecords(companyId) {
+  const { rows } = await exec(null, `SELECT * FROM mt_records WHERE company_id = $1 ORDER BY seq`, [companyId]);
+  return rows.map(envelope);
+}
+
 async function pull(companyId, since, limit) {
   const { rows } = await exec(null,
     `SELECT * FROM mt_records WHERE company_id = $1 AND seq > $2 ORDER BY seq LIMIT $3`, [companyId, since, limit + 1]);
@@ -97,7 +103,20 @@ function guardServerFields(type, stored, data) {
   return d;
 }
 
-async function applyOne(c, companyId, actor, role, r, now) {
+// Fields the web owns. A push that changes one needs `baseUpdatedAt`, the updatedAt of the server copy the sender last
+// saw. A whole settings record is web-owned. An approval decision is still kept from the stored copy by guardServerFields.
+const WEB_FIELDS = {
+  bid: ['chosen'],
+  turn: ['assigneeId', 'startedWorkAt', 'doneAt', 'doneBy', 'settings', 'settingsAt'],
+  approval: ['decision', 'decidedAt', 'decidedByName', 'decidedVia', 'comment'],
+};
+const webFields = (type, stored, data) =>
+  type === 'settings' ? [...new Set([...Object.keys(stored.data), ...Object.keys(data)])] : WEB_FIELDS[type] || [];
+
+async function applyOne(c, companyId, actor, role, sent, now) {
+  // Every UUID is stored and compared in lower case. If that changed anything, the record goes back to the sender.
+  const r = isObject(sent) ? { ...sent, id: lowerIds(sent.id), parentId: lowerIds(sent.parentId), data: lowerIds(sent.data) } : sent;
+  const lowered = isObject(sent) && !isDeepStrictEqual(r, sent);
   const rejected = (error, stored) => ({ id: r && r.id, status: 'rejected', error, ...(stored && { record: envelope(stored) }) });
   if (!isObject(r) || typeof r.id !== 'string' || !UUID.test(r.id) || !Object.hasOwn(PARENT_TYPES, r.type)) return rejected('invalid');
   const { id, type, data } = r;
@@ -106,6 +125,7 @@ async function applyOne(c, companyId, actor, role, r, now) {
   if (!isObject(data) || Number.isNaN(updatedAt.getTime()) || (deletedAt && Number.isNaN(deletedAt.getTime()))
       || (r.parentId != null && !(typeof r.parentId === 'string' && UUID.test(r.parentId)))) return rejected('invalid');
   if (Buffer.byteLength(JSON.stringify(data)) > MAX_DATA_BYTES) return rejected('too_large');
+  if (type === 'turn' && data.assigneeId != null && !(typeof data.assigneeId === 'string' && UUID.test(data.assigneeId))) return rejected('invalid');
   if (type === 'settings') {
     // The id must follow the scope, so a property-scope record cannot stand in for the company's.
     const ok = (data.scope === 'company' && data.scopeId === companyId) || (data.scope === 'property' && typeof data.scopeId === 'string' && UUID.test(data.scopeId));
@@ -120,6 +140,18 @@ async function applyOne(c, companyId, actor, role, r, now) {
   if (clamped) at = now;
   if (stored && !(at.getTime() > new Date(stored.updated_at).getTime())) return { id, status: 'stale', record: envelope(stored) };
 
+  // Web-owned fields: a changed value needs the version the sender last saw. A field left out is not a change; the
+  // stored value is kept (null clears one), so a phone edit of the other fields does not wipe the web's values.
+  let sentData = data;
+  if (stored && !stored.deleted_at) {
+    const keys = webFields(type, stored, data);
+    const changes = keys.some((k) => k in data && !isDeepStrictEqual(data[k], stored.data[k]));
+    const base = new Date(r.baseUpdatedAt).getTime();
+    if (changes && base !== new Date(stored.updated_at).getTime()) return { id, status: 'stale', record: envelope(stored) };
+    sentData = { ...data };
+    for (const k of keys) if (!(k in data) && k in stored.data) sentData[k] = stored.data[k];
+  }
+
   const parentTypes = PARENT_TYPES[type];
   if (parentTypes && !r.parentId) return rejected('parent_missing', stored);
   if (parentTypes) {
@@ -128,7 +160,7 @@ async function applyOne(c, companyId, actor, role, r, now) {
     if (!parentTypes.includes(parent.type)) return rejected('wrong_type', stored);
   }
 
-  const final = guardServerFields(type, stored, data);
+  const final = guardServerFields(type, stored, sentData);
   const row = await putRecord(c, companyId, { id, type, parentId: parentTypes ? r.parentId : null, data: final, updatedAt: at, updatedBy: actor.id, deletedAt });
 
   // One chosen bid per trade per turn.
@@ -140,7 +172,7 @@ async function applyOne(c, companyId, actor, role, r, now) {
       }
     }
   }
-  const changed = clamped || !isDeepStrictEqual(final, data);
+  const changed = clamped || lowered || !isDeepStrictEqual(final, data);
   return { id, status: 'applied', ...(changed && { record: row }) };
 }
 
@@ -169,6 +201,15 @@ const listMembers = async (companyId) => {
      FROM mt_memberships m LEFT JOIN mt_users u ON u.id = m.user_id
      WHERE m.company_id = $1 AND m.deleted_at IS NULL ORDER BY m.created_at`, [companyId]);
   return rows.map((r) => ({ id: r.id, email: r.email, name: r.name || null, role: r.role, ownerId: r.owner_id || null, status: r.status }));
+};
+
+// Members with their user id, which is what a record's updatedBy holds.
+const listPeople = async (companyId) => {
+  const { rows } = await exec(null,
+    `SELECT m.id, m.user_id, m.email, m.role, m.owner_id, m.status, u.name
+     FROM mt_memberships m LEFT JOIN mt_users u ON u.id = m.user_id
+     WHERE m.company_id = $1 AND m.deleted_at IS NULL ORDER BY m.created_at`, [companyId]);
+  return rows.map((r) => ({ id: r.id, userId: r.user_id || null, email: r.email, name: r.name || null, role: r.role, ownerId: r.owner_id || null, status: r.status }));
 };
 
 const getMemberByEmail = async (companyId, email) => {
@@ -210,18 +251,37 @@ const bindingFor = async (linkId) => {
 const addBinding = (c, companyId, linkId, turnId, createdBy) => exec(c,
   `INSERT INTO mt_link_bindings (link_id, company_id, turn_id, created_by) VALUES ($1,$2,$3,$4)`, [linkId, companyId, turnId, createdBy || null]);
 
+// The public link tables, read through the turn's binding so only this company's links can come back: the bid
+// links of a turn with the scope each carried, and what contractors answered on them, newest first.
+const bidLinksFor = async (companyId, turnId) => {
+  const { rows } = await exec(null,
+    `SELECT l.id, l.payload FROM share_links l JOIN mt_link_bindings b ON b.link_id = l.id
+     WHERE b.company_id = $1 AND b.turn_id = $2 AND l.kind = 'bid'`, [companyId, turnId]);
+  return rows;
+};
+
+const bidResponsesFor = async (companyId, turnId) => {
+  const { rows } = await exec(null,
+    `SELECT r.link_id, r.email, r.revision_id, r.excluded_refs, r.line_notes, r.exclusions
+     FROM bid_responses r JOIN mt_link_bindings b ON b.link_id = r.link_id
+     WHERE b.company_id = $1 AND b.turn_id = $2 ORDER BY r.submitted_at DESC, r.id DESC`, [companyId, turnId]);
+  return rows;
+};
+
 // A contractor's answer to a bound bid link becomes the bid StableID(linkId, email), keeping chosen and
 // deletedAt. `r` has the bid_responses column names. `lines` is the sheet the bid priced (priced lines that
-// carry rate_key and qty in the link payload).
+// carry rateKey (or the older rate_key) and qty in the link payload).
 async function recordBidResponse(c, companyId, turnId, link, r) {
   const p = link.payload || {};
   const id = stableId(link.id, String(r.email).trim().toLowerCase());
   const stored = await getRow(c, companyId, id);
   const sheet = {};
   for (const l of [...list(p.lines), ...list(p.scope && p.scope.lines)]) {
-    if (l && l.ref && typeof l.rate_key === 'string' && typeof l.qty === 'number') sheet[l.ref] = { ref: l.ref, rateKey: l.rate_key, quantity: l.qty };
+    const rateKey = l && (l.rateKey ?? l.rate_key);
+    if (l && l.ref && typeof rateKey === 'string' && typeof l.qty === 'number') sheet[l.ref] = { ref: l.ref, rateKey, quantity: l.qty };
   }
   const prices = r.line_prices || {};
+  const excludedRefs = list(r.excluded_refs), lineNotes = r.line_notes || {}, exclusions = list(r.exclusions);
   const data = {
     trade: p.trade, source: 'link', linkId: link.id, bidder: r.bidder_name,
     ...(r.company && { company: r.company }), email: r.email, ...(r.phone && { phone: r.phone }),
@@ -230,6 +290,10 @@ async function recordBidResponse(c, companyId, turnId, link, r) {
     ...(r.notes && { notes: r.notes }), submittedAt: iso(r.submitted_at),
     chosen: !!(stored && stored.data.chosen === true),
     lines: Object.keys(prices).filter((ref) => sheet[ref]).map((ref) => sheet[ref]),
+    ...(r.revision_id && { revisionId: r.revision_id }),
+    ...(excludedRefs.length && { excludedRefs }),
+    ...(Object.keys(lineNotes).length && { lineNotes }),
+    ...(exclusions.length && { exclusions }),
   };
   return putRecord(c, companyId, { id, type: 'bid', parentId: turnId, data, updatedAt: new Date(), updatedBy: null, deletedAt: stored ? stored.deleted_at : null });
 }
@@ -286,8 +350,8 @@ const readParts = async (c, companyId, id) => {
 const dropParts = (c, companyId, id) => exec(c, `DELETE FROM mt_file_parts WHERE company_id = $1 AND file_id = $2`, [companyId, id]);
 
 module.exports = {
-  envelope, getRecord: getRow, putRecord, pull, applyRecords, bumpSeq,
-  getMembership, listMembers, getMemberByEmail, getMember, addMember, reviveMember, updateMember, countRegionals,
-  bindingFor, addBinding, recordBidResponse, recordApprovalDecision,
+  envelope, getRecord: getRow, putRecord, listRecords, pull, applyRecords, bumpSeq,
+  getMembership, listMembers, listPeople, getMemberByEmail, getMember, addMember, reviveMember, updateMember, countRegionals,
+  bindingFor, addBinding, bidLinksFor, bidResponsesFor, recordBidResponse, recordApprovalDecision,
   getFile, createFile, advanceFile, completeFile, resetFile, putPart, readParts, dropParts,
 };

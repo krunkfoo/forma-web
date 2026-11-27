@@ -85,6 +85,12 @@ async function pullAll(who, companyId) {
   return new Map(res.body.records.map((r) => [r.id, r]));
 }
 
+// The record with the baseUpdatedAt a client that had just pulled it would send.
+async function base(companyId, r) {
+  const stored = await mt.getRecord(null, companyId, r.id);
+  return stored ? { ...r, baseUpdatedAt: new Date(stored.updated_at).toISOString() } : r;
+}
+
 // property -> unit -> turn, pushed by `who` (a manager or regional).
 async function makeTurn(who, companyId, sec = 0) {
   const property = uuid(), unit = uuid(), turn = uuid();
@@ -97,4 +103,4 @@ async function makeTurn(who, companyId, sec = 0) {
   return { property, unit, turn };
 }
 
-module.exports = { app, db, mt, sent, ready, stableId, signIn, makeCompany, addMember, makeTeam, rec, push, pull, pullAll, makeTurn, auth, at, uuid, ip, request };
+module.exports = { app, db, mt, sent, ready, stableId, signIn, makeCompany, addMember, makeTeam, rec, base, push, pull, pullAll, makeTurn, auth, at, uuid, ip, request };

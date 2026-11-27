@@ -1,0 +1,12 @@
+<%- include('_top') %>
+<div class="ph-head"><div><h1>Properties</h1><div class="sub"><%= rows.length %> <%= rows.length === 1 ? 'property' : 'properties' %> · <%= rows.reduce((a, r) => a + r.units, 0) %> units</div></div></div>
+<% if (!rows.length) { %>
+  <div class="empty"><b>No properties yet</b><% if (web.isViewer) { %>Properties you own appear here once your manager adds them.<% } else { %>Properties appear here when you add them on the phone or import units from a CSV file in Settings.<br><a class="btn ghost" href="/app/settings/integrations">Open integrations</a><% } %></div>
+<% } else { %>
+<div class="card scrollx" style="padding:4px 8px"><table>
+  <thead><tr><th>Property</th><th>Owner</th><th>Class</th><th class="n">Units</th><th class="n">Floor plans</th><th class="n">Open turns</th></tr></thead>
+  <tbody><% rows.forEach((r) => { %><tr><td><a href="/app/properties/<%= r.p.id %>"><b><%= r.p.data.name %></b></a><% if (r.p.data.address) { %><br><span class="muted small"><%= r.p.data.address %></span><% } %></td>
+    <td><%= r.owner ? r.owner.data.name : 'Not set' %></td><td><%= r.p.data.propertyClass ? 'Class ' + r.p.data.propertyClass : 'Not set' %></td>
+    <td class="n"><%= r.units %></td><td class="n"><%= r.plans %></td><td class="n"><%= r.open %></td></tr><% }) %></tbody></table></div>
+<% } %>
+<%- include('_bottom') %>

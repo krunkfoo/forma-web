@@ -11,6 +11,7 @@ const { requireMtSession, requireMember } = require('../middleware/mtAuth');
 const router = express.Router();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONTENT_TYPES = { photo: 'image/jpeg', scan: 'application/json' };
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 const chunk = express.raw({ type: 'application/octet-stream', limit: '1mb' });
 
@@ -29,6 +30,10 @@ router.put('/files/:id', requireMtSession, requireMember(), chunk, wrap(async (r
   if (!UUID.test(req.params.id) || !CONTENT_TYPES[kind] || !/^[0-9a-f]{64}$/.test(sha256 || '')
       || !Number.isInteger(size) || size <= 0 || !Number.isInteger(offset) || offset < 0 || !Buffer.isBuffer(body) || !body.length) {
     return res.status(400).json({ error: 'invalid' });
+  }
+
+  if (size > MAX_FILE_BYTES) {
+    return res.status(413).json({ error: 'file_too_large', message: `This file is ${(size / 1048576).toFixed(1)} MB. Files can be at most 25 MB, so it was not uploaded.` });
   }
 
   const { code, out } = await db.tx(async (c) => {

@@ -1,0 +1,24 @@
+<%- include('_top') %>
+<div class="ph-head"><div><h1>Reports</h1><div class="sub">Averages across your properties, from the dates on each turn.</div></div><span class="sp"></span>
+  <div class="seg" role="group" aria-label="Period"><a class="btn sm <%= period === 90 ? '' : 'ghost' %>" href="?period=90"<%- period === 90 ? ' aria-current="page"' : '' %>>Last 90 days</a><a class="btn sm <%= period === 365 ? '' : 'ghost' %>" href="?period=365"<%- period === 365 ? ' aria-current="page"' : '' %>>Last 12 months</a></div></div>
+<div class="stack">
+  <div class="card"><div class="ch"><h2>Turn time by stage</h2><span class="muted small">Average days in each stage. A stage counts when both of its dates are recorded.</span></div>
+  <% if (!stageChart) { %><div class="empty"><b>Not enough dates yet</b>This fills in as turns move from stage to stage.</div><% } else { %><%- stageChart %><%- charts.legend() %><% } %></div>
+
+  <div class="card"><div class="ch"><h2>Cost per turn by property</h2><span class="muted small">Chosen bids, or the rate card budget when no bid is chosen. The dashed line is the average.</span></div>
+  <% if (!costChart) { %><div class="empty"><b>No costs yet</b>A turn needs a budget or a chosen bid to show here.</div><% } else { %><%- costChart %><% } %></div>
+
+  <div class="card scrollx"><div class="ch"><h2>Learned rates against your rate card</h2><span class="sp"></span><a class="btn ghost sm" href="/app/settings/rates">Open rate card</a></div>
+  <p class="muted">When a bid is chosen, MakeTurn compares it with your rate card line by line. The learned rate is the middle of the last 10. Nothing changes until you change your rate card.</p>
+  <% if (!learnedOn) { %><div class="empty"><b>Learned rates are off</b>Turn them on in the rate card settings to see them here.</div>
+  <% } else if (!learned.length) { %><div class="empty"><b>No learned rates yet</b>They appear after you choose bids that price your lines.</div>
+  <% } else { %>
+  <table><thead><tr><th>Item</th><th class="n">Your rate card</th><th class="n">Learned from bids</th><th>Card (hollow) and learned (solid)</th><th class="n">Gap</th><th class="n">Based on</th></tr></thead><tbody>
+    <% learned.forEach((r) => { const diff = r.card ? (r.learned.rate - r.card) / r.card * 100 : null; %>
+    <tr><td><%= r.key.title %><br><span class="muted small"><%= r.key.per %></span></td><td class="n"><%= r.card == null ? 'Not set' : h.usd2(r.card) %></td><td class="n"><%= h.usd2(r.learned.rate) %></td>
+      <td><%- r.card == null ? '' : charts.rateDots(r.card, r.learned.rate) %></td>
+      <td class="n"><% if (diff == null) { %><span class="muted">No rate to compare</span><% } else if (Math.abs(diff) < 0.5) { %><span class="b b-n">● Same</span><% } else { %><span class="b <%= diff < 0 ? 'b-ok' : 'b-warn' %>"><%= diff < 0 ? '▼' : '▲' %> <%= Math.abs(diff).toFixed(1) %>%</span><% } %></td>
+      <td class="n"><%= r.learned.count %> <%= r.learned.count === 1 ? 'bid' : 'bids' %></td></tr><% }) %></tbody></table>
+  <% } %></div>
+</div>
+<%- include('_bottom') %>

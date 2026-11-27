@@ -1,0 +1,15 @@
+<%
+const r = v.turnRules || {};
+const kinds = r.tenantChargeKinds || [];
+%>
+<h2>Turn rules</h2>
+<p class="muted">These suggest a decision for each room. People can always change it. Leave a box blank for no rule.</p>
+<form method="post" action="/app/settings/rules"><fieldset class="fs" <%= canEdit ? '' : 'disabled' %>>
+  <div class="field"><label for="t1">Repaint walls when they are at least this old</label><div class="row" style="gap:6px"><input id="t1" name="repaintAfterYears" type="number" min="0" step="1" style="width:110px" placeholder="Not set" value="<%= r.repaintAfterYears ?? '' %>"> years</div></div>
+  <div class="field"><label for="t2">Or when the last tenancy was at least this long</label><div class="row" style="gap:6px"><input id="t2" name="repaintAfterTenancyMonths" type="number" min="0" step="1" style="width:110px" placeholder="Not set" value="<%= r.repaintAfterTenancyMonths ?? '' %>"> months</div></div>
+  <div class="field"><label for="t3">Replace carpet at this age</label><div class="row" style="gap:6px"><input id="t3" name="carpetMaxAgeYears" type="number" min="0" step="1" style="width:110px" placeholder="Not set" value="<%= r.carpetMaxAgeYears ?? '' %>"> years</div></div>
+  <div class="field"><label for="t4">Flag a turn as stuck after this many days in one stage</label><div class="row" style="gap:6px"><input id="t4" name="stuckAfterDays" type="number" min="0" step="1" style="width:110px" placeholder="Off" value="<%= v.stuckAfterDays ?? '' %>"> days</div><div class="muted small">Blank turns the flag off. Done turns are never flagged.</div></div>
+  <h3 style="margin:18px 0 8px">Damage a tenant is charged for</h3>
+  <p class="muted small">Ticked kinds of damage default to chargeback. The rest default to normal wear.</p>
+  <div class="chk-row"><% Object.entries(DAMAGE).forEach(([k, l]) => { %><div class="chk"><input id="k_<%= k %>" type="checkbox" name="kinds" value="<%= k %>" <%= kinds.includes(k) ? 'checked' : '' %>><label for="k_<%= k %>"><%= l %></label></div><% }) %></div>
+  <% if (canEdit) { %><button class="btn" type="submit">Save changes</button><% } %></fieldset></form>

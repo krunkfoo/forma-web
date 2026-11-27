@@ -1,0 +1,22 @@
+<%- include('_top') %>
+<%
+const WALLS = { keep: 'Keep', touchUp: 'Touch up', repaint: 'Repaint' }, FLOOR = { keep: 'Keep', clean: 'Clean', replace: 'Replace' };
+const TRADE = { painting: 'Painting', flooring: 'Flooring' };
+const walker = info.assignee ? M.nameOf(info.assignee) : null;
+%>
+<div class="crumbs"><a href="/app/board">Board</a> / <a href="/app/properties/<%= p.id %>"><%= p.data.name %></a> / Unit <%= u.data.name %></div>
+<div class="ph-head"><div>
+  <h1><%= p.data.name %> · <%= u.data.name %> · Turn <%= t.data.number %></h1>
+  <div class="row" style="margin-top:8px"><%- h.chip(info.status) %>
+    <% if (info.days != null) { %><span class="muted"><%= h.dd(info.days) %> in this stage</span><% } %>
+    <% if (info.detail) { %><span class="muted"><%= info.detail %></span><% } %>
+    <% if (info.owner) { %><span class="muted">Owner: <%= info.owner.data.name %></span><% } %>
+    <span class="row" style="gap:6px"><% if (walker) { %><%- h.avatar(walker) %><%= walker %><% } else { %><span class="muted">No assignee</span><% } %></span>
+    <% if (!web.isViewer) { %><form class="row" method="post" action="/app/turns/<%= t.id %>/assignee" style="gap:6px">
+      <label class="sr" for="assign">Assign walker</label>
+      <select id="assign" name="assigneeId" style="width:auto"><%- h.options([['', 'No assignee'], ...M.walkers.map((w) => [w.userId, w.name || w.email])], t.data.assigneeId || '') %></select>
+      <button class="btn ghost sm" type="submit">Assign walker</button></form><% } %></div>
+</div></div>
+<nav class="tabs" aria-label="Turn sections"><% TABS.forEach(([k, l]) => { %><a href="/app/turns/<%= t.id %>/<%= k %>"<%- k === tab ? ' aria-current="page"' : '' %>><%= l %></a><% }) %></nav>
+<%- include('turn-' + tab, { WALLS, FLOOR, TRADE }) %>
+<%- include('_bottom') %>

@@ -1,0 +1,25 @@
+<%
+const pms = (v.pms && v.pms.kind) || 'none';
+%>
+<h2>Integrations</h2>
+<div class="stack">
+  <div class="card"><div class="ch"><h3>Property management system</h3></div>
+    <form method="post" action="/app/settings/integrations"><fieldset class="fs" <%= canEdit ? '' : 'disabled' %>>
+      <div class="field"><label for="pms">Where your units come from</label><select id="pms" name="pms">
+        <option value="none"<%= pms === 'none' ? ' selected' : '' %>>None</option><option value="csv"<%= pms === 'csv' ? ' selected' : '' %>>CSV file</option><option value="appfolio" disabled>AppFolio, coming later</option></select></div>
+      <% if (canEdit) { %><button class="btn" type="submit">Save</button><% } %></fieldset></form></div>
+  <div class="card"><div class="ch"><h3>CSV unit import</h3></div>
+    <p class="muted">Choose a file with one row for each unit. You check how the columns map before anything is saved. The first row must be the column names.</p>
+    <form id="csv-form" data-action="/app/import/units">
+      <div class="field"><label for="csvfile">CSV file</label><input id="csvfile" type="file" accept=".csv,text/csv"></div>
+      <div id="csv-map" hidden>
+        <h4 style="margin:0">Column mapping</h4>
+        <p class="muted small">Property and unit are required. Everything else is optional.</p>
+        <div id="csv-fields" class="csvmap"></div>
+        <div class="scrollx"><table id="csv-preview"></table></div>
+        <p id="csv-note" class="small muted"></p>
+        <button id="csv-go" class="btn" type="submit" disabled>Import units</button>
+      </div>
+      <div id="csv-result" class="msg" role="status" hidden></div>
+    </form></div>
+</div>

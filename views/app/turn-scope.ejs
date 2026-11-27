@@ -1,0 +1,27 @@
+<%
+const lines = (t.data.budget && t.data.budget.lines) || [];
+const sum = (f) => lines.filter(f).reduce((a, l) => a + l.quantity, 0);
+const tiles = [['Wall area to paint', h.num(sum((l) => l.rateKey === 'wall')) + ' sq ft'], ['Baseboard and trim', h.num(sum((l) => l.rateKey === 'trim')) + ' ft'],
+  ['Floor', h.num(sum((l) => l.rateKey.startsWith('floor.'))) + ' sq ft'], ['Stairs', h.num(sum((l) => l.rateKey === 'stair')) + ' stairs']];
+const rooms = [...info.kids.decisions].sort((a, b) => a.data.roomName.localeCompare(b.data.roomName, 'en', { numeric: true }));
+%>
+<% if (lines.length) { %>
+<div class="tiles"><% tiles.forEach(([l, v]) => { %><div class="tile"><span class="muted small"><%= l %></span><b><%= v %></b></div><% }) %></div>
+<% } %>
+<div class="card scrollx">
+  <div class="ch"><h2>Rooms and decisions</h2><span class="sp"></span><span class="muted small">Decisions are made on the phone, where the scan is. The budget follows them.</span></div>
+  <% if (!rooms.length) { %>
+    <div class="empty"><b>No rooms scoped yet</b>When a walker or manager decides what to do in each room on the phone, the rooms show here.</div>
+  <% } else { %>
+  <table><thead><tr><th>Room</th><th>Walls</th><th>Floor</th><th>In the budget</th><th>Notes for the contractor</th></tr></thead><tbody>
+    <% rooms.forEach((r) => { const q = r.data.quote || {}; const work = lines.filter((l) => l.room === r.data.roomName); %>
+    <tr><td><b><%= r.data.roomName %></b></td>
+      <td><%= q.wallsDecision ? WALLS[q.wallsDecision] : 'Not decided' %></td>
+      <td><%= q.floorDecision ? FLOOR[q.floorDecision] : 'Not decided' %></td>
+      <td class="small"><% if (work.length) { %><%= work.map((l) => l.title + ' ' + h.num(l.quantity) + ' ' + l.unit).join(', ') %><% } else { %><span class="muted">Nothing</span><% } %></td>
+      <td class="small"><%= [q.wallsNote, q.floorNote].filter(Boolean).join(' · ') %></td></tr>
+    <% }) %>
+  </tbody></table>
+  <% } %>
+</div>
+<p class="small muted" style="margin-top:12px">The floor plan sketch is on the phone for now. Quantities here are the ones in this turn's budget.</p>

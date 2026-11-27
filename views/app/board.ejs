@@ -1,0 +1,70 @@
+<%- include('_top') %>
+<% const qs = (over) => { const o = Object.assign({ view: view, property: f.property, stage: f.stage, assignee: f.assignee, stuck: f.stuck ? '1' : '' }, over); return '?' + Object.entries(o).filter(([, v]) => v).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&'); }; %>
+<div class="ph-head"><div><h1>Board</h1><div class="sub">Every open turn at <%= web.company.name %>, by stage.</div></div></div>
+
+<div class="kpis">
+  <div class="kpi"><div class="v"><%= k.vacant %></div><div class="l">Units vacant</div></div>
+  <div class="kpi"><% if (k.avgDays != null) { %><div class="v"><%= k.avgDays %> days</div><div class="l">Average to rent-ready, last 90 days</div>
+    <% } else { %><div class="v">Not yet</div><div class="l">Average to rent-ready, once a turn is done</div><% } %></div>
+  <div class="kpi"><div class="v"><%= h.usd(k.awaitingCents) || '$0' %></div><div class="l">Waiting on owner approval, <%= k.awaitingCount %> <%= k.awaitingCount === 1 ? 'turn' : 'turns' %></div></div>
+  <% if (k.photosPending) { %>
+  <div class="kpi act"><div class="v"><%= k.photosPending %> <%= k.photosPending === 1 ? 'photo' : 'photos' %></div>
+    <div class="l"><% if (k.phones.length === 1) { %>still on <%= h.first(k.phones[0].name) %>'s phone<% } else { %>still on <%= k.phones.length %> phones: <%= k.phones.map((p) => h.first(p.name) + ' ' + p.n).join(', ') %><% } %></div></div>
+  <% } else { %>
+  <div class="kpi"><div class="v">All synced</div><div class="l">No photos waiting on phones</div></div>
+  <% } %>
+</div>
+
+<form class="filters" method="get" action="/app/board" data-autosubmit>
+  <input type="hidden" name="view" value="<%= view %>">
+  <label class="sr" for="fprop">Property</label>
+  <select id="fprop" name="property"><%- h.options([['', 'All properties'], ...M.properties.map((p) => [p.id, p.data.name])], f.property) %></select>
+  <label class="sr" for="fstage">Stage</label>
+  <select id="fstage" name="stage"><%- h.options([['', 'All stages'], ...h.STAGES.map((s) => [s.k, s.n])], f.stage) %></select>
+  <label class="sr" for="fwho">Assignee</label>
+  <select id="fwho" name="assignee"><%- h.options([['', 'All assignees'], ['none', 'No assignee'], ...walkers.map((w) => [w.userId, w.name || w.email])], f.assignee) %></select>
+  <div class="chk" style="margin:0"><input id="fstuck" type="checkbox" name="stuck" value="1" <%= f.stuck ? 'checked' : '' %>><label for="fstuck">Stuck only</label></div>
+  <button class="btn ghost sm" type="submit">Apply</button>
+  <span class="sp"></span><span class="muted small"><%= infos.length %> of <%= all.length %> turns</span>
+  <div class="seg" role="group" aria-label="View">
+    <a class="btn sm <%= view === 'board' ? '' : 'ghost' %>" href="<%= qs({ view: 'board' }) %>"<%- view === 'board' ? ' aria-current="page"' : '' %>>Board</a>
+    <a class="btn sm <%= view === 'table' ? '' : 'ghost' %>" href="<%= qs({ view: 'table' }) %>"<%- view === 'table' ? ' aria-current="page"' : '' %>>Table</a>
+  </div>
+</form>
+
+<% if (!all.length) { %>
+  <div class="empty"><b>No turns on the board yet</b>A turn appears here when a walker scans a unit on the phone and starts it. Nothing is made up.
+  <% if (noTurn) { %><br><%= noTurn %> <%= noTurn === 1 ? 'unit has' : 'units have' %> no turn started.<% } %></div>
+<% } else if (!infos.length) { %>
+  <div class="empty"><b>No turns match these filters</b>Clear a filter to see the rest of your board.<br><a class="btn ghost" href="/app/board?view=<%= view %>">Clear filters</a></div>
+<% } else if (view === 'table') { %>
+  <div class="card scrollx" style="padding:4px 8px"><table>
+    <thead><tr><th>Unit</th><th>Stage</th><th class="n">Days in stage</th><th class="n">Budget</th><th>Assignee</th><th>Photos</th></tr></thead>
+    <tbody><% infos.forEach((i) => { %>
+      <tr><td><a href="/app/turns/<%= i.turn.id %>/scope"><b><%= i.unit.data.name %></b></a> <span class="muted"><%= i.property.data.name %></span></td>
+        <td><%- h.chip(i.status) %><% if (i.stuck) { %> <span class="b b-warn" title="Over the stuck limit of <%= M.companyValues.stuckAfterDays %> days">Stuck</span><% } %><% if (i.detail) { %><br><span class="muted small"><%= i.detail %></span><% } %></td>
+        <td class="n"><%= i.days == null ? 'Not known' : h.dd(i.days) %></td>
+        <td class="n"><%= i.cents == null ? 'Not priced' : h.usd(i.cents) %></td>
+        <td><% if (i.assignee) { %><%- h.avatar(nameOf(i.assignee)) %> <%= nameOf(i.assignee) %><% } else { %><span class="muted">None</span><% } %></td>
+        <td><% if (i.pendingPhotos.length) { %><span class="b b-n">▣ <%= i.pendingPhotos.length %> on a phone</span><% } %></td></tr>
+    <% }) %></tbody></table></div>
+<% } else { %>
+  <div class="board">
+  <% h.STAGES.forEach((s, idx) => { const col = infos.filter((i) => i.stage === idx); const priced = col.filter((i) => i.cents != null); %>
+    <section class="col" aria-label="<%= s.n %>">
+      <div class="col-h"><%- h.icon(idx, s.c) %><span><%= s.n %><small><%= priced.length ? h.usd(priced.reduce((a, i) => a + i.cents, 0)) : 'Nothing priced' %></small></span><span class="c"><%= col.length %></span></div>
+      <% if (!col.length) { %><div class="colempty">No units in this stage</div><% } %>
+      <% col.forEach((i) => { %>
+      <article class="tc">
+        <a class="tc-l" href="/app/turns/<%= i.turn.id %>/scope"><%= i.unit.data.name %></a>
+        <div class="pn"><%= i.property.data.name %></div>
+        <div class="m"><span><%= i.days == null ? 'Days not known' : h.dd(i.days) + ' in stage' %></span><b><%= i.cents == null ? 'Not priced' : h.usd(i.cents) %></b></div>
+        <div class="f"><%- h.chip(i.status) %><% if (i.stuck) { %><span class="b b-warn" title="Over the stuck limit of <%= M.companyValues.stuckAfterDays %> days">Stuck</span><% } %><% if (i.pendingPhotos.length) { %><span class="b b-n" title="<%= i.pendingPhotos.length %> photos not synced">▣ <%= i.pendingPhotos.length %></span><% } %><% if (i.assignee) { %><%- h.avatar(nameOf(i.assignee)) %><% } %></div>
+        <% if (i.detail) { %><div class="small muted tc-pend"><%= i.detail %></div><% } %>
+      </article>
+      <% }) %>
+    </section>
+  <% }) %>
+  </div>
+<% } %>
+<%- include('_bottom') %>

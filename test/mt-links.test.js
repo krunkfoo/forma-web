@@ -46,7 +46,7 @@ test('a bound bid link: the response appears as a bid record, answering again ke
   assert.deepEqual(bid.data.linePricesCents, { P1: 45000, P2: 12050 });
   assert.deepEqual(bid.data.lines, [{ ref: 'P1', rateKey: 'painting.walls', quantity: 300 }, { ref: 'P2', rateKey: 'painting.trim', quantity: 40 }]);
 
-  await push(team.manager, cid, [rec('bid', bidId, turn, { ...bid.data, chosen: true, totalCents: 1 }, 20)]);
+  await push(team.manager, cid, [await t.base(cid, rec('bid', bidId, turn, { ...bid.data, chosen: true, totalCents: 1 }, 20))]);
   assert.equal((await answerBid(token, 'pat@example.org', '400', '100')).status, 200);
   bid = (await pullAll(team.walker, cid)).get(bidId);
   assert.deepEqual([bid.data.totalCents, bid.data.chosen], [50000, true]);

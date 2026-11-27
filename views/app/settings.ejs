@@ -1,0 +1,10 @@
+<%- include('_top') %>
+<div class="ph-head"><div><h1>Settings</h1></div></div>
+<div class="set">
+  <nav class="sub" aria-label="Settings sections"><% SUBS.forEach(([k, l]) => { %><a href="/app/settings/<%= k %>"<%- k === sub ? ' aria-current="page"' : '' %>><%= l %></a><% }) %></nav>
+  <div class="card">
+    <% if (!canEdit) { %><div class="note i" style="margin-bottom:14px">Only a regional manager can change company settings. You can see them here.</div><% } %>
+    <%- include('settings-' + sub) %>
+  </div>
+</div>
+<%- include('_bottom') %>

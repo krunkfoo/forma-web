@@ -1,0 +1,42 @@
+<div class="note i" style="margin-bottom:14px"><b>Prices on this tab are contractor bids.</b> A bid that leaves a line out, or was priced on an older scope, is flagged and is not ranked against complete bids. Choose one bid for each trade.</div>
+<% if (!blocks.length) { %>
+  <div class="empty"><b>No bids yet</b>When you send a bid link from the phone and a contractor answers, the bid shows here.</div>
+<% } %>
+<div class="stack">
+<% blocks.forEach((blk) => { const n = blk.bids.length; %>
+<div class="card">
+  <div class="ch"><h2><%= TRADE[blk.trade] %></h2>
+    <span class="b <%= n >= blk.required ? 'b-ok' : 'b-warn' %>"><%= n >= blk.required ? '✓' : '⚠' %> Bids required: <%= blk.required %> · <%= n %> submitted</span>
+    <% if (blk.budgetCents != null) { %><span class="muted small">Budget at your rates <%= h.usd(blk.budgetCents) %></span><% } %></div>
+  <% if (!n) { %>
+    <div class="empty"><b>No <%= TRADE[blk.trade].toLowerCase() %> bids yet</b>Send the bid link from the phone. Answers appear here without a refresh from you.</div>
+  <% } else { %>
+  <div class="scrollx"><table class="bidtbl">
+    <thead><tr><th class="hd">Line</th>
+      <% blk.bids.forEach((b) => { %><th class="hd n"><b><%= b.record.data.bidder %></b><%= b.record.data.company || '' %>
+        <div style="margin-top:5px;text-transform:none;letter-spacing:0;font-weight:600"><span class="b b-n"><%= b.record.data.source === 'link' ? '↗ From bid link' : '✎ Entered by hand' %></span>
+        <% if (b.doesntCover.length) { %><br><span class="b b-warn" style="margin-top:4px;white-space:normal">⚠ Doesn't cover: <%= b.doesntCover.join(', ') %></span><% } %>
+        <% if (b.pricedOnRev != null) { %><br><span class="b b-warn" style="margin-top:4px">⚠ Priced on rev <%= b.pricedOnRev %></span><% } %></div></th><% }) %></tr></thead>
+    <tbody>
+    <% blk.rows.forEach((r) => { %><tr><td><%= r.label %></td>
+      <% r.cells.forEach((c) => { %><td class="n <%= c.low ? 'low' : '' %>"><% if (c.excluded) { %><i class="muted">Not covered</i><% } else if (c.cents != null) { %><%= h.usd(c.cents) %><%= c.low ? ' ▼ low' : '' %><% } else { %><span class="muted">None</span><% } %></td><% }) %></tr>
+    <% }) %>
+    </tbody>
+    <tfoot>
+      <tr><td>Total</td><% blk.bids.forEach((b) => { %><td class="n"><%= h.usd(b.total) %></td><% }) %></tr>
+      <tr><td style="border-top:0;font-weight:600">Against your rate card<% if (blk.bids.some((b) => b.excluded.length)) { %><br><span class="muted small" style="font-weight:400">Covered lines only</span><% } %></td>
+        <% blk.bids.forEach((b) => { %><td class="n" style="border-top:0;font-weight:700;color:<%= b.against > 0 ? 'var(--bad)' : 'var(--ok)' %>"><% if (b.against == null) { %><span class="muted" style="font-weight:400">No budget</span><% } else if (b.against === 0) { %>● Same<% } else { %><%= b.against > 0 ? '▲ +' : '▼ ' %><%= h.usd(Math.abs(b.against)) %><% } %></td><% }) %></tr>
+      <% if (blk.bids.some((b) => b.theirExclusions.length)) { %><tr><td style="border-top:0;font-weight:600">Their own exclusions</td><% blk.bids.forEach((b) => { %><td class="n small" style="border-top:0;font-weight:400"><%= b.theirExclusions.join(', ') %></td><% }) %></tr><% } %>
+      <tr><td style="border-top:0"></td>
+        <% blk.bids.forEach((b) => { %><td class="n" style="border-top:0">
+          <% if (web.isViewer) { %><%= b.chosen ? '✓ Chosen' : '' %><% } else { %>
+          <form class="inl" method="post" action="/app/turns/<%= t.id %>/bids/<%= b.id %>/choose">
+            <input type="hidden" name="chosen" value="<%= b.chosen ? '0' : '1' %>">
+            <button class="btn sm <%= b.chosen ? 'chosen' : '' %>" type="submit" aria-label="<%= (b.chosen ? 'Unchoose ' : 'Choose ') + b.record.data.bidder %>"><%= b.chosen ? '✓ Chosen, undo' : 'Choose' %></button></form>
+          <% } %></td><% }) %></tr>
+    </tfoot>
+  </table></div>
+  <% } %>
+</div>
+<% }) %>
+</div>

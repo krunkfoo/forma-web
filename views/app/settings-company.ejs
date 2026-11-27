@@ -1,0 +1,6 @@
+<h2>Company</h2>
+<p class="muted">The name shown on bid sheets and owner approval emails.</p>
+<form method="post" action="/app/settings/company"><fieldset class="fs" <%= canEdit ? '' : 'disabled' %>>
+  <div class="field"><span class="lbl">Company</span><div><%= company.name %></div></div>
+  <div class="field"><label for="dn">Display name <span class="hint">Optional. Used on PDFs instead of the company name.</span></label><input id="dn" name="displayName" value="<%= (v.branding && v.branding.displayName) || '' %>" maxlength="200"></div>
+  <% if (canEdit) { %><button class="btn" type="submit">Save changes</button><% } %></fieldset></form>

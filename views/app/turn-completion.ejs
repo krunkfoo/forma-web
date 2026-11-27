@@ -1,0 +1,26 @@
+<%
+const answers = info.kids.checks.filter((c) => c.data.result);
+const STATE = { done: ['b-ok', '✓ Done'], notDone: ['b-bad', '✕ Not done'], notSure: ['b-warn', '? Not sure'] };
+const cfg = ((t.data.settings && t.data.settings.checklist) || {});
+const pinNote = (id) => { const p = info.kids.pins.find((x) => x.data.mark.id === id); return p ? 'Damage pin: ' + (DAMAGE[p.data.mark.kind] || 'Damage') + (p.data.mark.note ? ', ' + p.data.mark.note : '') : 'Damage pin'; };
+const label = (id) => {
+  const [kind, a, b] = id.split('|');
+  if (kind === 'pin') return pinNote(a);
+  if (kind === 'cfg') { const it = (cfg.items || []).find((x) => x.id === a); return it ? it.title : 'Checklist item'; }
+  if (kind === 'photo') { const it = (cfg.requiredPhotos || []).find((x) => x.id === a); return it ? 'Photo: ' + it.caption : 'Required photo'; }
+  if (kind === 'work') { const d = info.kids.decisions.find((x) => x.data.scanId.toLowerCase() === a && String(x.data.area) === b); return (d ? d.data.roomName + ': ' : '') + 'Work item'; }
+  return 'Earlier answer';
+};
+const counts = { done: 0, notDone: 0, notSure: 0 };
+answers.forEach((c) => { if (counts[c.data.result.state] != null) counts[c.data.result.state]++; });
+const answered = counts.done + counts.notDone + counts.notSure;
+%>
+<div class="card">
+  <div class="ch"><h2>Completion check</h2><span class="sp"></span><span class="muted"><%= answered %> answered<%= answered ? ': ' + counts.done + ' done, ' + counts.notDone + ' not done, ' + counts.notSure + ' not sure' : '' %></span></div>
+  <% if (!answers.length) { %>
+    <div class="empty"><b>No answers yet</b>The completion check is filled in on the phone when the work is finished. The answers show here after it syncs.</div>
+  <% } else { answers.forEach((c) => { const r = c.data.result, s = STATE[r.state]; %>
+    <div class="row" style="padding:10px 0;border-top:1px solid var(--line)"><span class="sp"><b><%= label(c.data.itemId) %></b><% if (r.note) { %><br><span class="muted small"><%= r.note %></span><% } %></span>
+      <% if (s) { %><span class="b <%= s[0] %>"><%= s[1] %></span><% } else { %><span class="b b-n">○ Not answered</span><% } %></div>
+  <% }) } %>
+</div>

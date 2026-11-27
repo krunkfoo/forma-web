@@ -1,0 +1,12 @@
+<%
+const ph = v.photos || {};
+const consent = ph.consent;
+%>
+<h2>Photos &amp; privacy</h2>
+<form method="post" action="/app/settings/privacy"><fieldset class="fs" <%= canEdit ? '' : 'disabled' %>>
+  <div class="tog"><div><b><label for="consent">Company consent</label></b><span class="muted small">We confirm we may photograph vacant units and store those photos in MakeTurn. Until this is on, photos stay on the phones.</span></div>
+    <input id="consent" type="checkbox" name="consent" <%= consent ? 'checked' : '' %>></div>
+  <% if (consent) { %><p class="small muted" style="margin:0 0 8px">Consent recorded by <%= M.nameOf(consent.acceptedBy) || 'a regional manager' %> on <%= h.date(consent.acceptedAt) %>. Policy version: <%= consent.policyVersion %>.</p><% } %>
+  <div class="field" style="margin-top:12px"><label for="ret">Keep photos for</label><div class="row" style="gap:6px"><input id="ret" name="retentionDays" type="number" min="0" step="1" style="width:120px" placeholder="Not set" value="<%= ph.retentionDays ?? '' %>"> days</div>
+    <div class="hint">This is stored for the phone and shown here. Nothing deletes photos yet.</div></div>
+  <% if (canEdit) { %><button class="btn" type="submit">Save changes</button><% } %></fieldset></form>

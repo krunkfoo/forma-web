@@ -1,0 +1,19 @@
+<%
+const c = v.checklist || {};
+const items = c.items || [], photos = c.requiredPhotos || [];
+const TRADE = { painting: 'Painting', flooring: 'Flooring' };
+%>
+<h2>Checklists</h2>
+<p class="muted">Extra items for every completion check, and photos that must be taken before a turn is marked done.</p>
+<div class="grid2">
+  <div class="card"><h3 style="margin-bottom:8px">Checklist items</h3>
+    <% if (!items.length) { %><div class="colempty">No items yet</div><% } %>
+    <% items.forEach((x) => { %><div class="row" style="padding:5px 0;border-top:1px solid var(--line)"><span class="sp"><%= x.title %><%= x.trade ? ' (' + TRADE[x.trade] + ')' : '' %></span>
+      <% if (canEdit) { %><form class="inl" method="post" action="/app/settings/checklists"><input type="hidden" name="action" value="removeItem"><input type="hidden" name="id" value="<%= x.id %>"><button class="btn danger sm" type="submit" aria-label="Remove <%= x.title %>">Remove</button></form><% } %></div><% }) %>
+    <% if (canEdit) { %><form class="row" style="margin-top:10px" method="post" action="/app/settings/checklists"><input type="hidden" name="action" value="addItem"><label class="sr" for="ni">New item</label><input id="ni" name="text" placeholder="Add an item" style="flex:1" required maxlength="200"><button class="btn ghost sm" type="submit">Add</button></form><% } %></div>
+  <div class="card"><h3 style="margin-bottom:8px">Required photos</h3>
+    <% if (!photos.length) { %><div class="colempty">No required photos yet</div><% } %>
+    <% photos.forEach((x) => { %><div class="row" style="padding:5px 0;border-top:1px solid var(--line)"><span class="sp"><%= x.caption %></span>
+      <% if (canEdit) { %><form class="inl" method="post" action="/app/settings/checklists"><input type="hidden" name="action" value="removePhoto"><input type="hidden" name="id" value="<%= x.id %>"><button class="btn danger sm" type="submit" aria-label="Remove <%= x.caption %>">Remove</button></form><% } %></div><% }) %>
+    <% if (canEdit) { %><form class="row" style="margin-top:10px" method="post" action="/app/settings/checklists"><input type="hidden" name="action" value="addPhoto"><label class="sr" for="np">New required photo</label><input id="np" name="text" placeholder="For example, water heater label" style="flex:1" required maxlength="200"><button class="btn ghost sm" type="submit">Add</button></form><% } %></div>
+</div>

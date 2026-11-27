@@ -28,7 +28,7 @@ function requireMember(...roles) {
   const allowed = roles.length ? roles : ['walker', 'manager', 'regional'];
   return async (req, res, next) => {
     try {
-      const companyId = req.get('X-Company-Id') || '';
+      const companyId = (req.get('X-Company-Id') || '').toLowerCase();
       if (!UUID.test(companyId)) return res.status(400).json({ error: 'company_required' });
       const m = await mt.getMembership(companyId, req.mtUser.id);
       if (!m || !allowed.includes(m.role)) return res.status(403).json({ error: 'forbidden' });

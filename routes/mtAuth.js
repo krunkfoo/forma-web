@@ -35,7 +35,7 @@ async function issueSignin(addr) {
   await email.sendEmail({
     to: addr,
     subject: 'Your MakeTurn sign-in link',
-    text: [`Open this link on your phone to sign in to MakeTurn:`, `${base}/signin/${token}`, '',
+    text: [`Open this link to sign in to MakeTurn (on a phone it opens the app):`, `${base}/signin/${token}`, '',
       `Or type this code into the app. Your sign-in code: ${code}`, '', `It works once and expires in 15 minutes.`,
       `If you didn't ask for this, ignore it.`].join('\n'),
   });
@@ -76,14 +76,31 @@ async function verify(req, res) {
     }
   }
   if (!addr) return res.status(401).json({ error: 'invalid_or_expired' });
+  res.json(await startSession(res, addr, now));
+}
 
+// Finds or creates the user, activates their invites, and starts a session (bearer token plus the web cookie).
+async function startSession(res, addr, now) {
   const user = await accounts.findOrCreateUser(crypto.randomUUID(), addr);
   await accounts.activateInvites(user.id, addr, now);
   const session = crypto.randomBytes(32).toString('base64url');
   await accounts.createSession({ id: crypto.randomUUID(), userId: user.id, tokenHash: sha256(session), expiresAt: new Date(now.getTime() + SESSION_MS), now });
   res.cookie('mt_session', session, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: SESSION_MS });
-  res.json({ session, user, memberships: await accounts.membershipsOf(user.id) });
+  return { session, user, memberships: await accounts.membershipsOf(user.id) };
 }
+
+// GET /signin/:token (routes/maketurn.js), the emailed link. A phone is passed on, to the notice page or, when the
+// app is installed, the app itself. Any other browser is signed in to the web and sent to /app. A link that has
+// been used or has expired goes to the sign-in page, which still takes the 6-digit code.
+const PHONE = /iPhone|iPad|iPod|Android|Mobile/i;
+router.browserSignin = wrap(async (req, res, next) => {
+  if (PHONE.test(req.get('User-Agent') || '')) return next();
+  const now = new Date();
+  const row = await accounts.consumeToken(sha256(req.params.token), now);
+  if (!row) return res.redirect(302, '/app/signin?e=link');
+  await startSession(res, row.email, now);
+  res.redirect(302, '/app');
+});
 router.post('/auth/verify', wrap(verify));
 router.get('/auth/verify', wrap(verify));
 
@@ -146,4 +163,5 @@ router.patch('/members/:id', requireMtSession, requireMember('regional'), wrap(a
   res.json({ ok: true });
 }));
 
+router.issueSignin = issueSignin;  // reused by the web app's sign-in page (routes/mtWeb.js)
 module.exports = router;
