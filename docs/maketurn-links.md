@@ -26,7 +26,7 @@ Returns `201 {"id": "<uuid>", "url": "https://maketurn.ai/b/<token>", "secret": 
 
 Returns `{"kind", "status": "active" | "expired" | "revoked", "responses": [...]}`.
 
-- Bid responses (latest per email only, newest first): `{bidder_name, company, email, phone, line_prices: {"P1": 450}, total, notes, submitted_at}`. `total` is computed by the server from the line prices.
+- Bid responses (latest per email only, newest first): `{bidder_name, company, email, phone, line_prices: {"P1": 450}, total, notes, submitted_at}`. `total` is computed by the server from the line prices. Also `revision_id` (the scope revision priced, or null), `excluded` (refs the bidder does not cover), `line_notes` (`{"P1": "note"}`) and `exclusions` (the bidder's overall exclusions). `line_prices` and `total` leave out excluded lines.
 - Approval responses (all, newest first): `{name, decision: "approved" | "changes", comment, submitted_at}`.
 
 ### `DELETE /api/links/:id` (header `X-Link-Secret`)
@@ -53,6 +53,7 @@ An unknown id or a wrong secret returns 404 for both calls (the two cases look t
 }
 ```
 
+- Optional `scope` (revision, revisionId, inclusions, exclusions, lines with prep, coats, material, confidence, note) follows the scope contract. When present, its `lines` are shown and priced, and a submission must carry the same `revisionId` or it gets 409 "This scope was updated. Please refresh."
 - `trade`: `"painting"` or `"flooring"`.
 - `lines` is required. Each `ref` is a non-empty string, unique within the link. Responses key prices by `ref`.
 - `notes` and `checks` are arrays of strings. `checks` is shown as "Contractor to check". `due_date` is optional free text, shown as is.

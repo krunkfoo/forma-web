@@ -64,7 +64,10 @@ test('other maketurn hosts 301 to https://maketurn.ai with the same path', async
 });
 
 test('/pilot stores a sign-up and ignores honeypot submissions', async () => {
-  const form = { name: 'Dana Lee', company: 'Lee PM', role: 'Property manager', units: '40', city: 'Austin', phone_model: 'iPhone 15 Pro', email: 'dana@example.org' };
+  const form = {
+    email: 'dana@example.org', name: 'Dana Lee', role: 'Owner', company: 'Lee PM', next_turn_date: '2026-12-15',
+    turns_per_year: '30', contractor_workflow: 'Get several bids', phone_model: 'iPhone 15 Pro',
+  };
   const ok = await request(app).post('/pilot').type('form').send(form);
   assert.equal(ok.status, 200);
   assert.match(ok.text, /Thank you/);
@@ -72,6 +75,9 @@ test('/pilot stores a sign-up and ignores honeypot submissions', async () => {
   assert.equal(rows.length, 1);
   assert.equal(rows[0].email, 'dana@example.org');
   assert.equal(rows[0].phone_model, 'iPhone 15 Pro');
+  assert.equal(rows[0].next_turn_date, '2026-12-15');
+  assert.equal(rows[0].turns_per_year, '30');
+  assert.equal(rows[0].contractor_workflow, 'Get several bids');
 
   const bot = await request(app).post('/pilot').type('form').send({ ...form, email: 'bot@example.org', website: 'http://spam' });
   assert.equal(bot.status, 200);
@@ -193,4 +199,93 @@ test('expired and revoked links show a polite page and refuse submissions', asyn
   assert.equal(del.status, 200);
   assert.equal((await request(app).get(`/b/${tokenOf(fresh.url)}`)).status, 410);
   assert.equal((await request(app).get('/b/not-a-token')).status, 404);
+});
+
+const scopePayload = {
+  ...bidPayload,
+  scope: {
+    revision: 3, revisionId: 'r3-7f2a9c',
+    inclusions: ['Patch nail holes'], exclusions: ['Ceiling repairs <i>'],
+    lines: [
+      { ref: 'P1', room: 'Bedroom', work: 'Repaint walls', quantity: 312, unit: 'sq ft', confidence: 'measured', prep: 'light', coats: 2, material: 'Eggshell', note: 'Scuffs behind door' },
+      { ref: 'P2', room: 'Hall', work: 'Repaint ceiling', quantity: null, confidence: 'missing', prep: 'none', coats: 2 },
+      { ref: 'F1', room: 'Hall', work: 'Replace carpet', quantity: 40, unit: 'sq ft', confidence: 'about' },
+    ],
+  },
+};
+
+test('bid page shows scope revision, line details and "Measure on site" for missing quantities', async () => {
+  const link = await makeLink('bid', scopePayload);
+  const page = await request(app).get(`/b/${tokenOf(link.url)}`);
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Rev 3/);
+  assert.match(page.text, /Patch nail holes/);
+  assert.match(page.text, /Ceiling repairs &lt;i&gt;/);
+  assert.match(page.text, /Prep: light/);
+  assert.match(page.text, /Coats: 2/);
+  assert.match(page.text, /Confidence: measured/);
+  assert.match(page.text, /Note: Scuffs behind door/);
+  assert.match(page.text, /312 sq ft/);
+  assert.match(page.text, /about 40 sq ft/);
+  assert.match(page.text, /Measure on site/);
+  assert.match(page.text, /name="revisionId" value="r3-7f2a9c"/);
+});
+
+test('old payloads with no scope fields still work end to end', async () => {
+  const link = await makeLink('bid', bidPayload);  // no scope
+  const token = tokenOf(link.url);
+  const res = await request(app).post(`/b/${token}`).type('form').send({
+    bidder_name: 'Old Timer', email: 'old@example.org', price_0: '100', price_1: '50',
+  });
+  assert.equal(res.status, 200);
+  assert.match(res.text, /\$150\.00/);
+  const api = await request(app).get(`/api/links/${link.id}`).set(KEY).set('X-Link-Secret', link.secret);
+  const r = api.body.responses[0];
+  assert.equal(r.total, 150);
+  assert.deepEqual(r.line_prices, { P1: 100, P2: 50 });
+  assert.equal(r.revision_id, null);
+  assert.deepEqual(r.excluded, []);
+  assert.deepEqual(r.exclusions, []);
+});
+
+test('excluded lines do not count toward the total; notes and exclusions are stored', async () => {
+  const link = await makeLink('bid', scopePayload);
+  const token = tokenOf(link.url);
+  const res = await request(app).post(`/b/${token}`).type('form').send({
+    bidder_name: 'Pat', email: 'pat@example.org', revisionId: 'r3-7f2a9c',
+    price_0: '500', price_1: '200', note_1: 'Needs a ladder', excluded_1: 'on', price_2: '300.50',
+    exclusions: 'Moving furniture\n\nHauling away debris',
+  });
+  assert.equal(res.status, 200);
+  assert.match(res.text, /\$800\.50/);
+  const api = await request(app).get(`/api/links/${link.id}`).set(KEY).set('X-Link-Secret', link.secret);
+  const r = api.body.responses[0];
+  assert.equal(r.total, 800.5);
+  assert.deepEqual(r.line_prices, { P1: 500, F1: 300.5 });
+  assert.deepEqual(r.excluded, ['P2']);
+  assert.deepEqual(r.line_notes, { P2: 'Needs a ladder' });
+  assert.deepEqual(r.exclusions, ['Moving furniture', 'Hauling away debris']);
+  assert.equal(r.revision_id, 'r3-7f2a9c');
+
+  // The JSON shape from the contract works too.
+  const json = await request(app).post(`/b/${token}`).send({
+    bidder_name: 'Jo', email: 'jo@example.org', revisionId: 'r3-7f2a9c',
+    lines: [{ ref: 'P1', price: 100, excluded: false, note: '' }, { ref: 'P2', price: 999, excluded: true, note: 'No' }, { ref: 'F1', price: 25 }],
+    exclusions: ['Does not include moving furniture'],
+  });
+  assert.equal(json.status, 200);
+  assert.match(json.text, /\$125\.00/);
+});
+
+test('a stale or missing revisionId is rejected politely and nothing is stored', async () => {
+  const link = await makeLink('bid', scopePayload);
+  const token = tokenOf(link.url);
+  const base = { bidder_name: 'Pat', email: 'pat@example.org', price_0: '500' };
+  const stale = await request(app).post(`/b/${token}`).type('form').send({ ...base, revisionId: 'r2-000000' });
+  assert.equal(stale.status, 409);
+  assert.match(stale.text, /This scope was updated\. Please refresh\./);
+  const missing = await request(app).post(`/b/${token}`).type('form').send(base);
+  assert.equal(missing.status, 409);
+  const api = await request(app).get(`/api/links/${link.id}`).set(KEY).set('X-Link-Secret', link.secret);
+  assert.equal(api.body.responses.length, 0);
 });

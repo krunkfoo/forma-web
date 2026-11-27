@@ -15,11 +15,10 @@
     <nav aria-label="Main">
       <ul class="nav">
         <li><a href="index.html#how">How it works</a></li>
-        <li><a href="property-managers.html">For property managers</a></li>
-        <li><a href="index.html#sample">Sample output</a></li>
+        <li><a href="index.html#sample">Sample scope</a></li>
+        <li><a class="pill" href="pilot.html">Plan a pilot turn</a></li>
       </ul>
     </nav>
-    <a class="pill" href="pilot.html">Join the pilot</a>
   </div>
 </header>
 
@@ -28,13 +27,12 @@
     <div class="wrap hero-grid" style="align-items:start">
       <div>
         <p class="eyebrow">Free pilot</p>
-        <h1>Join the pilot</h1>
-        <p class="lede">Free. We process your next three turnovers with you.</p>
+        <h1>Plan a pilot turn</h1>
+        <p class="lede">Free. Pick one upcoming turn and we plan it with you.</p>
         <ul class="tick">
-          <li>Best fit: property managers and small owners with units that turn over.</li>
-          <li>You need an iPhone Pro with LiDAR. iPhone only for now.</li>
-          <li>Painters, flooring installers and homeowners can sign up too. Pick your role in the form.</li>
-          <li>See <a href="property-managers.html#offer">the pilot offer</a> for what we ask in return.</li>
+          <li>Best fit: independent rental property managers who use outside contractors.</li>
+          <li>You need an iPhone Pro with LiDAR. No iPhone Pro? Tell us and we will help with the walkthrough.</li>
+          <li>We only ask what we need to follow up.</li>
         </ul>
       </div>
       <div class="form-card">
@@ -46,42 +44,41 @@
           </div>
           
           <div class="field">
+            <label for="email">Work email</label>
+            <input id="email" name="email" type="email" autocomplete="email" required>
+          </div>
+          <div class="field">
             <label for="name">Name</label>
             <input id="name" name="name" type="text" autocomplete="name" required>
+          </div>
+          <div class="field">
+            <label for="role">Role</label>
+            <input id="role" name="role" type="text" autocomplete="organization-title">
           </div>
           <div class="field">
             <label for="company">Company</label>
             <input id="company" name="company" type="text" autocomplete="organization">
           </div>
           <div class="field">
-            <label for="role">Role</label>
-            <select id="role" name="role" required>
+            <label for="next_turn_date">Next relevant turn date <span class="hint">(a rough date is fine)</span></label>
+            <input id="next_turn_date" name="next_turn_date" type="text">
+          </div>
+          <div class="field">
+            <label for="turns_per_year">Approximate turns per year</label>
+            <input id="turns_per_year" name="turns_per_year" type="text" inputmode="numeric">
+          </div>
+          <div class="field">
+            <label for="contractor_workflow">How do you work with contractors?</label>
+            <select id="contractor_workflow" name="contractor_workflow">
               <option value="">Choose one</option>
-              <option>Property manager</option>
-              <option>Owner or landlord</option>
-              <option>Short-term rental host or manager</option>
-              <option>Hotel manager</option>
-              <option>Painter</option>
-              <option>Flooring installer</option>
-              <option>Homeowner</option>
-              <option>Other</option>
+              <option>Same vendor each time</option>
+              <option>Get several bids</option>
+              <option>A mix of both</option>
             </select>
           </div>
           <div class="field">
-            <label for="units">Units managed <span class="hint">(a rough number is fine)</span></label>
-            <input id="units" name="units" type="text" inputmode="numeric">
-          </div>
-          <div class="field">
-            <label for="city">City</label>
-            <input id="city" name="city" type="text" autocomplete="address-level2" required>
-          </div>
-          <div class="field">
             <label for="phone">Phone model <span class="hint">(for example, iPhone 15 Pro)</span></label>
-            <input id="phone" name="phone_model" type="text" required>
-          </div>
-          <div class="field">
-            <label for="email">Email</label>
-            <input id="email" name="email" type="email" autocomplete="email" required>
+            <input id="phone" name="phone_model" type="text">
           </div>
           <button class="btn" type="submit">Send</button>
         </form>

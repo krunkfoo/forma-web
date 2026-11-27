@@ -1,33 +1,63 @@
 <%- include('_head', { title: 'Price this job' }) %>
 <%
-  const lines = list(p.lines);
+  const scope = p.scope || null;
   const notes = list(p.notes);
   const checks = list(p.checks);
+  const qty = (l) => {
+    if (l.confidence === 'missing' || l.quantity == null || l.quantity === '') return l.confidence ? 'Measure on site' : '';
+    if (typeof l.quantity !== 'number') return l.quantity;
+    return (l.confidence === 'about' ? 'about ' : '') + l.quantity + (l.unit ? ' ' + l.unit : '');
+  };
 %>
 <p class="eyebrow"><%= p.trade || 'Bid request' %></p>
 <h1>Price this job</h1>
 <p class="meta"><strong><%= p.property %></strong><% if (p.unit) { %>, unit <%= p.unit %><% } %><% if (p.due_date) { %><br>Please reply by <%= p.due_date %><% } %></p>
 <p class="notice" role="note">Sizes are measured by phone. Please confirm on site before a firm price.</p>
+<% if (scope) { %>
+  <p class="meta" style="margin-top:16px"><strong>Scope revision <%= scope.revision != null ? 'Rev ' + scope.revision : '' %></strong><% if (scope.revisionId) { %> <span class="hint">(<%= scope.revisionId %>)</span><% } %></p>
+  <% if (list(scope.inclusions).length) { %>
+    <h2 style="font-size:1.4rem">Included in this scope</h2>
+    <ul class="tick"><% list(scope.inclusions).forEach((x) => { %><li><%= x %></li><% }) %></ul>
+  <% } %>
+  <% if (list(scope.exclusions).length) { %>
+    <h2 style="font-size:1.4rem">Not included in this scope</h2>
+    <ul><% list(scope.exclusions).forEach((x) => { %><li><%= x %></li><% }) %></ul>
+  <% } %>
+<% } %>
 
 <% if (error) { %><p class="err" role="alert"><%= error %></p><% } %>
 
 <form method="post" style="margin-top:20px">
+  <% if (scope && scope.revisionId) { %><input type="hidden" name="revisionId" value="<%= scope.revisionId %>"><% } %>
   <div class="scroll">
     <table class="t">
-      <thead><tr><th>Ref</th><th>Room</th><th>Work</th><th>Quantity</th><th>Spec</th><th class="num">Your price ($)</th></tr></thead>
+      <thead><tr><th>Ref</th><th>Room</th><th>Work</th><th>Quantity</th><th>Details</th><th>Not included</th><th>Your note</th><th class="num">Your price ($)</th></tr></thead>
       <tbody>
       <% lines.forEach((l, i) => { %>
         <tr>
           <td><strong><%= l.ref %></strong></td>
           <td><%= l.room %></td>
           <td><%= l.work %></td>
-          <td><%= l.quantity %></td>
-          <td><%= l.spec %></td>
-          <td class="price"><input name="price_<%= i %>" type="text" inputmode="decimal" autocomplete="off" aria-label="Price for <%= l.ref %>" value="<%= form['price_' + i] || '' %>" data-price></td>
+          <td><%= qty(l) %></td>
+          <td>
+            <%= l.spec %>
+            <% if (l.prep) { %>Prep: <%= l.prep %><br><% } %>
+            <% if (l.coats != null) { %>Coats: <%= l.coats %><br><% } %>
+            <% if (l.material) { %><%= l.material %><br><% } %>
+            <% if (l.confidence) { %>Confidence: <%= l.confidence %><br><% } %>
+            <% if (l.note) { %>Note: <%= l.note %><% } %>
+          </td>
+          <td><input type="checkbox" name="excluded_<%= i %>" value="on" aria-label="<%= l.ref %> is not included in my bid" style="width:auto;min-height:0" <%= form['excluded_' + i] ? 'checked' : '' %> data-excl></td>
+          <td><input name="note_<%= i %>" type="text" maxlength="500" aria-label="Your note for <%= l.ref %>" value="<%= form['note_' + i] || '' %>"></td>
+          <td class="price"><input name="price_<%= i %>" type="text" inputmode="decimal" autocomplete="off" aria-label="Price for <%= l.ref %>" value="<%= form['price_' + i] || '' %>" data-price<%= form['excluded_' + i] ? ' disabled' : '' %>></td>
         </tr>
       <% }) %>
       </tbody>
     </table>
+  </div>
+  <div class="field">
+    <label for="exclusions">Overall exclusions <span class="hint">(optional, one per line)</span></label>
+    <textarea id="exclusions" name="exclusions"><%= form.exclusions || '' %></textarea>
   </div>
   <div class="total"><span>Total</span><span id="total">$0.00</span></div>
 
@@ -57,10 +87,14 @@
 <script>
   (function () {
     var inputs = document.querySelectorAll('[data-price]');
+    document.querySelectorAll('[data-excl]').forEach(function (box, i) {
+      box.addEventListener('change', function () { inputs[i].disabled = box.checked; update(); });
+    });
     var out = document.getElementById('total');
     function update() {
       var cents = 0;
       inputs.forEach(function (el) {
+        if (el.disabled) return;
         var n = parseFloat(el.value.replace(/[$,\s]/g, ''));
         if (isFinite(n) && n > 0) cents += Math.round(n * 100);
       });

@@ -19,6 +19,8 @@ const safeEqual = (a, b) => crypto.timingSafeEqual(Buffer.from(sha256(a)), Buffe
 const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);  // Express 4 ignores async rejections
 const clip = (v, n = 200) => String(v == null ? '' : v).trim().slice(0, n);
 const list = (v) => (Array.isArray(v) ? v : []);
+// Scope lines (contract v1) when the link has them, otherwise the original lines.
+const bidLines = (p) => (p.scope && list(p.scope.lines).length ? list(p.scope.lines) : list(p.lines));
 const money = (v) => {
   const n = Number(v);
   return Number.isFinite(n) ? '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
@@ -38,14 +40,15 @@ router.post('/pilot', limiter(10, 60 * 60 * 1000), async (req, res) => {
     return res.status(400).render('maketurn/notice', { title: 'Check your details', message: 'Please go back and enter your name and a valid email.' });
   }
   const row = {
-    company: clip(b.company), role: clip(b.role), units: clip(b.units), city: clip(b.city),
+    company: clip(b.company), role: clip(b.role), next_turn_date: clip(b.next_turn_date, 40),
+    turns_per_year: clip(b.turns_per_year, 40), contractor_workflow: clip(b.contractor_workflow, 60),
     phone_model: clip(b.phone_model), source: clip(b.source, 40),
   };
   try {
     await db.query(
-      `INSERT INTO pilot_signups (name, company, role, units, city, phone_model, email, source)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [name, row.company, row.role, row.units, row.city, row.phone_model, email, row.source]
+      `INSERT INTO pilot_signups (name, company, role, next_turn_date, turns_per_year, contractor_workflow, phone_model, email, source)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [name, row.company, row.role, row.next_turn_date, row.turns_per_year, row.contractor_workflow, row.phone_model, email, row.source]
     );
   } catch (err) {
     console.error('POST /pilot error', err);
@@ -96,7 +99,7 @@ const linkStatus = (l) => (l.revoked ? 'revoked' : new Date(l.expires_at) < new 
 
 function validatePayload(kind, p) {
   if (kind === 'bid') {
-    const refs = list(p.lines).map((l) => l && l.ref);
+    const refs = bidLines(p).map((l) => l && l.ref);
     if (!refs.length || refs.some((r) => typeof r !== 'string' || !r) || new Set(refs).size !== refs.length) {
       return 'bid payload needs lines[] with unique string refs';
     }
@@ -149,6 +152,7 @@ router.get('/api/links/:id', requireAppKey, loadOwnedLink, wrap(async (req, res)
     }).map((r) => ({
       bidder_name: r.bidder_name, company: r.company, email: r.email, phone: r.phone,
       line_prices: r.line_prices, total: Number(r.total), notes: r.notes, submitted_at: r.submitted_at,
+      revision_id: r.revision_id || null, excluded: r.excluded_refs || [], line_notes: r.line_notes || {}, exclusions: r.exclusions || [],
     }));
   } else {
     const { rows } = await db.query('SELECT name, decision, comment, submitted_at FROM approval_responses WHERE link_id=$1 ORDER BY submitted_at DESC, id DESC', [link.id]);
@@ -186,38 +190,52 @@ async function pageLink(kind, req, res) {
 
 router.get('/b/:token', noStore, wrap(async (req, res) => {
   const link = await pageLink('bid', req, res);
-  if (link) res.render('maketurn/bid', { p: link.payload, list, error: null, form: {} });
+  if (link) res.render('maketurn/bid', { p: link.payload, lines: bidLines(link.payload), list, error: null, form: {} });
 }));
 
 router.post('/b/:token', noStore, submitLimit, wrap(async (req, res) => {
   const link = await pageLink('bid', req, res);
   if (!link) return;
   const b = req.body || {};
-  const lines = list(link.payload.lines);
+  const lines = bidLines(link.payload);
+  const currentRev = link.payload.scope && link.payload.scope.revisionId;
+  if (currentRev && String(b.revisionId || '') !== currentRev) {
+    return res.status(409).render('maketurn/notice', { title: 'Scope updated', message: 'This scope was updated. Please refresh.' });
+  }
+  // Form fields (price_0, excluded_0, note_0) or the JSON contract (lines: [{ref, price, excluded, note}]).
+  const sent = Array.isArray(b.lines) ? new Map(b.lines.filter((l) => l && l.ref).map((l) => [l.ref, l])) : null;
   const prices = {};
+  const lineNotes = {};
+  const excludedRefs = [];
   let cents = 0;
   let bad = false;
   lines.forEach((l, i) => {
-    const raw = String(b['price_' + i] == null ? '' : b['price_' + i]).replace(/[$,\s]/g, '');
+    const x = sent ? (sent.get(l.ref) || {}) : { price: b['price_' + i], excluded: b['excluded_' + i], note: b['note_' + i] };
+    if (clip(x.note, 500)) lineNotes[l.ref] = clip(x.note, 500);
+    if (x.excluded === true || x.excluded === 'on' || x.excluded === 'true') { excludedRefs.push(l.ref); return; }
+    const raw = String(x.price == null ? '' : x.price).replace(/[$,\s]/g, '');
     if (raw === '') return;
     const n = Number(raw);
     if (!Number.isFinite(n) || n < 0 || n > 1e9) { bad = true; return; }
     prices[l.ref] = Math.round(n * 100) / 100;
     cents += Math.round(n * 100);
   });
+  const exclusions = (Array.isArray(b.exclusions) ? b.exclusions : String(b.exclusions || '').split('\n'))
+    .map((x) => clip(x)).filter(Boolean).slice(0, 20);
   const name = clip(b.bidder_name);
   const email = clip(b.email);
   let error = null;
   if (!name || !/^\S+@\S+\.\S+$/.test(email)) error = 'Please enter your name and a valid email.';
   else if (bad) error = 'Prices must be plain numbers, for example 450 or 450.50.';
   else if (!Object.keys(prices).length) error = 'Please enter a price for at least one line.';
-  if (error) return res.status(400).render('maketurn/bid', { p: link.payload, list, error, form: b });
+  if (error) return res.status(400).render('maketurn/bid', { p: link.payload, lines, list, error, form: b });
 
   const total = cents / 100;  // computed here, never taken from the browser
   await db.query(
-    `INSERT INTO bid_responses (link_id, bidder_name, company, email, phone, line_prices, total, notes)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-    [link.id, name, clip(b.company), email, clip(b.phone, 40), JSON.stringify(prices), total, clip(b.notes, 4000)]
+    `INSERT INTO bid_responses (link_id, bidder_name, company, email, phone, line_prices, total, notes, revision_id, excluded_refs, line_notes, exclusions)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+    [link.id, name, clip(b.company), email, clip(b.phone, 40), JSON.stringify(prices), total, clip(b.notes, 4000),
+     currentRev || null, JSON.stringify(excludedRefs), JSON.stringify(lineNotes), JSON.stringify(exclusions)]
   );
   res.render('maketurn/bid-thanks', { total: money(total), token: req.params.token });
 }));
