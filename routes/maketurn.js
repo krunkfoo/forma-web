@@ -3,6 +3,9 @@ const express = require('express');
 const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const db = require('../db');
+const mt = require('../db/mt');
+const { requireMtSession, requireMember } = require('../middleware/mtAuth');
+const { stableId } = require('../lib/stableId');
 
 const router = express.Router();
 
@@ -113,27 +116,37 @@ function validatePayload(kind, p) {
   return null;
 }
 
+// Checks a link request; returns { status, error } for the first problem, or null.
+function linkProblem(body) {
+  const { kind, title, payload } = body;
+  if (kind !== 'bid' && kind !== 'approval') return { status: 400, error: "kind must be 'bid' or 'approval'" };
+  if (typeof title !== 'string' || !title.trim()) return { status: 400, error: 'title required' };
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { status: 400, error: 'payload must be an object' };
+  if (Buffer.byteLength(JSON.stringify(payload)) > MAX_PAYLOAD_BYTES) return { status: 413, error: 'payload too large' };
+  const invalid = validatePayload(kind, payload);
+  return invalid ? { status: 400, error: invalid } : null;
+}
+
+// Inserts the share link through `q` (db.query or a transaction's query) and returns { id, url, secret }.
+async function insertLink(q, { kind, title, payload }) {
+  const id = crypto.randomUUID();
+  const token = randomToken();
+  const secret = randomToken();
+  await q(
+    `INSERT INTO share_links (id, kind, token_hash, secret_hash, title, payload, expires_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+    [id, kind, sha256(token), sha256(secret), title.trim().slice(0, 200), JSON.stringify(payload),
+     new Date(Date.now() + LINK_DAYS * 24 * 3600 * 1000)]
+  );
+  const base = (process.env.PUBLIC_BASE_URL || 'https://maketurn.ai').replace(/\/+$/, '');
+  return { id, url: `${base}/${kind === 'bid' ? 'b' : 'a'}/${token}`, secret };
+}
+
 router.post('/api/links', requireAppKey, async (req, res) => {
   try {
-    const { kind, title, payload } = req.body || {};
-    if (kind !== 'bid' && kind !== 'approval') return res.status(400).json({ error: "kind must be 'bid' or 'approval'" });
-    if (typeof title !== 'string' || !title.trim()) return res.status(400).json({ error: 'title required' });
-    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return res.status(400).json({ error: 'payload must be an object' });
-    if (Buffer.byteLength(JSON.stringify(payload)) > MAX_PAYLOAD_BYTES) return res.status(413).json({ error: 'payload too large' });
-    const invalid = validatePayload(kind, payload);
-    if (invalid) return res.status(400).json({ error: invalid });
-
-    const id = crypto.randomUUID();
-    const token = randomToken();
-    const secret = randomToken();
-    await db.query(
-      `INSERT INTO share_links (id, kind, token_hash, secret_hash, title, payload, expires_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-      [id, kind, sha256(token), sha256(secret), title.trim().slice(0, 200), JSON.stringify(payload),
-       new Date(Date.now() + LINK_DAYS * 24 * 3600 * 1000)]
-    );
-    const base = (process.env.PUBLIC_BASE_URL || 'https://maketurn.ai').replace(/\/+$/, '');
-    res.status(201).json({ id, url: `${base}/${kind === 'bid' ? 'b' : 'a'}/${token}`, secret });
+    const problem = linkProblem(req.body || {});
+    if (problem) return res.status(problem.status).json({ error: problem.error });
+    res.status(201).json(await insertLink((sql, params) => db.query(sql, params), req.body));
   } catch (err) {
     console.error('POST /api/links error', err);
     res.status(500).json({ error: 'Server error' });
@@ -144,12 +157,7 @@ router.get('/api/links/:id', requireAppKey, loadOwnedLink, wrap(async (req, res)
   const link = req.link;
   let responses;
   if (link.kind === 'bid') {
-    const { rows } = await db.query('SELECT * FROM bid_responses WHERE link_id=$1 ORDER BY submitted_at DESC, id DESC', [link.id]);
-    const seen = new Set();  // latest per email wins
-    responses = rows.filter((r) => {
-      const k = r.email.toLowerCase();
-      return seen.has(k) ? false : seen.add(k);
-    }).map((r) => ({
+    responses = (await latestBidResponses((sql, params) => db.query(sql, params), link.id)).map((r) => ({
       bidder_name: r.bidder_name, company: r.company, email: r.email, phone: r.phone,
       line_prices: r.line_prices, total: Number(r.total), notes: r.notes, submitted_at: r.submitted_at,
       revision_id: r.revision_id || null, excluded: r.excluded_refs || [], line_notes: r.line_notes || {}, exclusions: r.exclusions || [],
@@ -165,6 +173,99 @@ router.delete('/api/links/:id', requireAppKey, loadOwnedLink, wrap(async (req, r
   await db.query('UPDATE share_links SET revoked=TRUE WHERE id=$1', [req.link.id]);
   res.json({ status: 'revoked' });
 }));
+
+// ── Links bound to turns (session auth, company from X-Company-Id) ──
+const txQuery = (c) => (sql, params) => c.query(sql, params);
+const turnOf = async (companyId, turnId) => {
+  const turn = UUID.test(String(turnId)) && await mt.getRecord(null, companyId, turnId);
+  return turn && turn.type === 'turn' && !turn.deleted_at ? turn : null;
+};
+
+router.post('/api/mt/links', requireMtSession, requireMember('manager', 'regional'), wrap(async (req, res) => {
+  const b = req.body || {};
+  if (!await turnOf(req.companyId, b.turnId)) return res.status(404).json({ error: 'turn not found' });
+  const problem = linkProblem(b);
+  if (problem) return res.status(problem.status).json({ error: problem.error });
+  const a = b.approval;
+  if (b.kind === 'approval' && !(a && Number.isInteger(a.totalCents) && a.summary && typeof a.summary === 'object' && !Array.isArray(a.summary))) {
+    return res.status(400).json({ error: 'approval needs totalCents and summary' });
+  }
+  const out = await db.tx(async (c) => {
+    const link = await insertLink(txQuery(c), b);
+    const now = new Date();
+    await mt.addBinding(c, req.companyId, link.id, b.turnId, req.mtUser.id);
+    const rec = { link: await mt.putRecord(c, req.companyId, {
+      id: link.id, type: 'link', parentId: b.turnId, updatedAt: now, updatedBy: req.mtUser.id,
+      data: { kind: b.kind, ...(typeof b.trade === 'string' && { trade: b.trade }), url: link.url, createdAt: now.toISOString() },
+    }) };
+    if (b.kind === 'approval') {
+      rec.approval = await mt.putRecord(c, req.companyId, {
+        id: stableId('approval', link.id), type: 'approval', parentId: b.turnId, updatedAt: now, updatedBy: req.mtUser.id,
+        data: { channel: 'link', linkId: link.id, sentAt: now.toISOString(), sentBy: req.mtUser.id, totalCents: a.totalCents,
+          ...(a.completionDate && { completionDate: a.completionDate }), showMarkup: a.showMarkup === true, summary: a.summary },
+      });
+    }
+    return { ...rec, url: link.url };
+  });
+  res.status(201).json(out);
+}));
+
+// Attaches a link made before turns existed to a turn, and copies its earlier answers into records.
+router.post('/api/mt/links/bind', requireMtSession, requireMember('manager', 'regional'), wrap(async (req, res) => {
+  const { linkId, secret, turnId } = req.body || {};
+  const { rows } = UUID.test(String(linkId)) ? await db.query('SELECT * FROM share_links WHERE id=$1', [linkId]) : { rows: [] };
+  const link = rows[0];
+  if (!link || typeof secret !== 'string' || !crypto.timingSafeEqual(Buffer.from(sha256(secret)), Buffer.from(link.secret_hash))) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  if (!await turnOf(req.companyId, turnId)) return res.status(404).json({ error: 'turn not found' });
+  if (await mt.bindingFor(link.id)) return res.status(409).json({ error: 'already_bound' });
+
+  await db.tx(async (c) => {
+    const q = txQuery(c);
+    await mt.addBinding(c, req.companyId, link.id, turnId, null);
+    // The server never kept the public token, so a legacy link's url is empty unless the phone already synced it.
+    if (!await mt.getRecord(c, req.companyId, link.id)) {
+      await mt.putRecord(c, req.companyId, {
+        id: link.id, type: 'link', parentId: turnId, updatedAt: new Date(), updatedBy: null,
+        data: { kind: link.kind, ...(link.payload.trade && { trade: link.payload.trade }), url: '', createdAt: new Date(link.created_at).toISOString() },
+      });
+    }
+    if (link.kind === 'bid') {
+      for (const r of await latestBidResponses(q, link.id)) await mt.recordBidResponse(c, req.companyId, turnId, link, r);
+    } else {
+      const { rows: answers } = await q('SELECT name, decision, comment, submitted_at FROM approval_responses WHERE link_id=$1 ORDER BY submitted_at DESC, id DESC LIMIT 1', [link.id]);
+      const a = answers[0];
+      await mt.recordApprovalDecision(c, req.companyId, turnId, link, a && { decision: a.decision, name: a.name, comment: a.comment, at: a.submitted_at });
+    }
+  });
+  res.json({ status: 'bound' });
+}));
+
+// A manager writes down an owner's yes given in person or on a signed PDF.
+router.post('/api/mt/approvals/:id/record', requireMtSession, requireMember('manager', 'regional'), wrap(async (req, res) => {
+  const b = req.body || {};
+  const name = clip(b.name);
+  if ((b.decision !== 'approved' && b.decision !== 'changes') || !name) return res.status(400).json({ error: 'decision and name required' });
+  const stored = UUID.test(req.params.id) && await mt.getRecord(null, req.companyId, req.params.id);
+  if (!stored || stored.type !== 'approval' || stored.deleted_at) return res.status(404).json({ error: 'approval not found' });
+  const data = { ...stored.data, decision: b.decision, decidedAt: new Date().toISOString(), decidedByName: name, decidedVia: 'recorded' };
+  if (clip(b.comment, 4000)) data.comment = clip(b.comment, 4000); else delete data.comment;
+  const approval = await mt.putRecord(null, req.companyId, {
+    id: stored.id, type: 'approval', parentId: stored.parent_id, data, updatedAt: new Date(), updatedBy: req.mtUser.id, deletedAt: stored.deleted_at,
+  });
+  res.json({ approval });
+}));
+
+// The latest answer per email, newest first (as GET /api/links/:id returns them).
+async function latestBidResponses(q, linkId) {
+  const { rows } = await q('SELECT * FROM bid_responses WHERE link_id=$1 ORDER BY submitted_at DESC, id DESC', [linkId]);
+  const seen = new Set();
+  return rows.filter((r) => {
+    const k = r.email.toLowerCase();
+    return seen.has(k) ? false : seen.add(k);
+  });
+}
 
 // ── Public pages (/b/:token, /a/:token) ─────────────────────
 const noStore = (req, res, next) => {
@@ -187,6 +288,11 @@ async function pageLink(kind, req, res) {
   }
   return link;
 }
+
+// The emailed sign-in link. On a phone with the app it opens the app; a browser lands here.
+router.get('/signin/:token', noStore, (req, res) => {
+  res.render('maketurn/notice', { title: 'Sign in to MakeTurn', message: 'Open MakeTurn on your phone and enter the 6-digit code from the email.' });
+});
 
 router.get('/b/:token', noStore, wrap(async (req, res) => {
   const link = await pageLink('bid', req, res);
@@ -231,12 +337,22 @@ router.post('/b/:token', noStore, submitLimit, wrap(async (req, res) => {
   if (error) return res.status(400).render('maketurn/bid', { p: link.payload, lines, list, error, form: b });
 
   const total = cents / 100;  // computed here, never taken from the browser
-  await db.query(
+  const insert = (q) => q(
     `INSERT INTO bid_responses (link_id, bidder_name, company, email, phone, line_prices, total, notes, revision_id, excluded_refs, line_notes, exclusions)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
     [link.id, name, clip(b.company), email, clip(b.phone, 40), JSON.stringify(prices), total, clip(b.notes, 4000),
      currentRev || null, JSON.stringify(excludedRefs), JSON.stringify(lineNotes), JSON.stringify(exclusions)]
   );
+  const binding = await mt.bindingFor(link.id);
+  if (!binding) await insert((sql, params) => db.query(sql, params));
+  else {
+    await db.tx(async (c) => {  // a bound link also updates its turn's bid record
+      await insert(txQuery(c));
+      await mt.recordBidResponse(c, binding.company_id, binding.turn_id, link, {
+        bidder_name: name, company: clip(b.company), email, phone: clip(b.phone, 40), line_prices: prices, total, notes: clip(b.notes, 4000), submitted_at: new Date(),
+      });
+    });
+  }
   res.render('maketurn/bid-thanks', { total: money(total), token: req.params.token });
 }));
 
@@ -255,10 +371,18 @@ router.post('/a/:token', noStore, submitLimit, wrap(async (req, res) => {
       p: link.payload, list, money, jpeg: JPEG_DATA_URL, error: 'Please enter your name and choose Approve or Request changes.', form: b,
     });
   }
-  await db.query(
+  const insert = (q) => q(
     'INSERT INTO approval_responses (link_id, name, decision, comment) VALUES ($1,$2,$3,$4)',
     [link.id, name, b.decision, clip(b.comment, 4000)]
   );
+  const binding = await mt.bindingFor(link.id);
+  if (!binding) await insert((sql, params) => db.query(sql, params));
+  else {
+    await db.tx(async (c) => {  // a bound link also updates its turn's approval record
+      await insert(txQuery(c));
+      await mt.recordApprovalDecision(c, binding.company_id, binding.turn_id, link, { decision: b.decision, name, comment: clip(b.comment, 4000), at: new Date() });
+    });
+  }
   res.render('maketurn/approval-thanks', { approved: b.decision === 'approved' });
 }));
 

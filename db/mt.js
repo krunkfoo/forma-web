@@ -1,0 +1,293 @@
+// All MakeTurn SQL that belongs to one company. Every function takes companyId first and every statement
+// names company_id (test/mt-auth.test.js fails the build if one doesn't). companyId must come from
+// requireMember, never from a request body. Functions take an optional transaction client `c`.
+const { isDeepStrictEqual } = require('util');
+const db = require('./index');
+const { stableId } = require('../lib/stableId');
+
+const exec = (c, sql, params) => (c || db).query(sql, params);
+const iso = (d) => (d == null ? null : new Date(d).toISOString());
+const toDate = (d) => (d == null ? null : new Date(d));
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const list = (v) => (Array.isArray(v) ? v : []);
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+const MAX_DATA_BYTES = 256 * 1024;
+const FUTURE_SLACK_MS = 2 * 60 * 1000;
+
+// ── Change counter and records ──────────────────────────────
+// Every record write takes the next number from the company row. The row lock serialises writers per
+// company, so seq order is commit order and a puller can never skip a row.
+const bumpSeq = async (c, companyId, n) => {
+  const { rows } = await exec(c, `UPDATE mt_companies SET seq = seq + $2 WHERE id = $1 RETURNING seq`, [companyId, n]);
+  return Number(rows[0].seq);
+};
+
+const envelope = (r) => ({
+  type: r.type, id: r.id, parentId: r.parent_id || null, updatedAt: iso(r.updated_at),
+  updatedBy: r.updated_by || null, deletedAt: iso(r.deleted_at), data: r.data,
+});
+
+const getRow = async (c, companyId, id) => {
+  const { rows } = await exec(c, `SELECT * FROM mt_records WHERE company_id = $1 AND id = $2`, [companyId, id]);
+  return rows[0] || null;
+};
+
+const rowsByParent = async (c, companyId, parentId) => {
+  const { rows } = await exec(c, `SELECT * FROM mt_records WHERE company_id = $1 AND parent_id = $2`, [companyId, parentId]);
+  return rows;
+};
+
+// Inserts or replaces one record with the next seq, and returns its envelope. Outside a transaction it opens one.
+async function putRecord(c, companyId, r) {
+  if (!c) return db.tx((tc) => putRecord(tc, companyId, r));
+  const seq = await bumpSeq(c, companyId, 1);
+  const p = [companyId, r.id, r.type, r.parentId || null, JSON.stringify(r.data), toDate(r.updatedAt), r.updatedBy || null, toDate(r.deletedAt), seq];
+  const upd = await exec(c,
+    `UPDATE mt_records SET type = $3, parent_id = $4, data = $5, updated_at = $6, updated_by = $7, deleted_at = $8, seq = $9
+     WHERE company_id = $1 AND id = $2`, p);
+  if (!upd.rowCount) {
+    await exec(c,
+      `INSERT INTO mt_records (company_id, id, type, parent_id, data, updated_at, updated_by, deleted_at, seq)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, p);
+  }
+  return envelope(await getRow(c, companyId, r.id));
+}
+
+async function pull(companyId, since, limit) {
+  const { rows } = await exec(null,
+    `SELECT * FROM mt_records WHERE company_id = $1 AND seq > $2 ORDER BY seq LIMIT $3`, [companyId, since, limit + 1]);
+  const page = rows.slice(0, limit);
+  return { records: page.map(envelope), cursor: page.length ? Number(page[page.length - 1].seq) : since, more: rows.length > limit };
+}
+
+// ── Push ────────────────────────────────────────────────────
+const PARENT_TYPES = {
+  settings: null, owner: null, property: null,
+  floorPlan: ['property'], unit: ['property'], turn: ['unit'],
+  roomDecision: ['turn'], damagePin: ['turn'], checkAnswer: ['turn'], bid: ['turn'], approval: ['turn'],
+  link: ['turn'], rateSample: ['turn'], photo: ['turn', 'floorPlan'],
+};
+const WALKER_TYPES = ['floorPlan', 'unit', 'turn', 'roomDecision', 'damagePin', 'checkAnswer', 'photo'];
+
+function mayWrite(role, type, data) {
+  if (type === 'settings') return data.scope === 'company' ? role === 'regional' : role === 'manager' || role === 'regional';
+  if (role === 'walker') return WALKER_TYPES.includes(type);
+  return role === 'manager' || role === 'regional';
+}
+
+// The server's own fields win over whatever the client sent. With no stored row there is nothing to copy,
+// so the fields are dropped (a client cannot make a decision, a stored photo or a link bid).
+function guardServerFields(type, stored, data) {
+  const d = { ...data };
+  const s = stored ? stored.data : null;
+  if (type === 'approval') {
+    for (const k of ['decision', 'decidedAt', 'decidedByName', 'decidedVia', 'comment']) {
+      if (s && k in s) d[k] = s[k]; else delete d[k];
+    }
+  } else if (type === 'photo') {
+    d.stored = !!(s && s.stored === true);
+    if (s && s.storedAt) d.storedAt = s.storedAt; else delete d.storedAt;
+  } else if (type === 'link') {
+    if (s) { d.url = s.url; d.createdAt = s.createdAt; }
+  } else if (type === 'bid') {
+    if (s && s.source === 'link') return { ...s, chosen: typeof d.chosen === 'boolean' ? d.chosen : s.chosen };
+    d.source = 'manual';
+  }
+  return d;
+}
+
+async function applyOne(c, companyId, actor, role, r, now) {
+  const rejected = (error, stored) => ({ id: r && r.id, status: 'rejected', error, ...(stored && { record: envelope(stored) }) });
+  if (!isObject(r) || typeof r.id !== 'string' || !UUID.test(r.id) || !Object.hasOwn(PARENT_TYPES, r.type)) return rejected('invalid');
+  const { id, type, data } = r;
+  const updatedAt = new Date(r.updatedAt);
+  const deletedAt = r.deletedAt == null ? null : new Date(r.deletedAt);
+  if (!isObject(data) || Number.isNaN(updatedAt.getTime()) || (deletedAt && Number.isNaN(deletedAt.getTime()))
+      || (r.parentId != null && !(typeof r.parentId === 'string' && UUID.test(r.parentId)))) return rejected('invalid');
+  if (Buffer.byteLength(JSON.stringify(data)) > MAX_DATA_BYTES) return rejected('too_large');
+  if (type === 'settings') {
+    // The id must follow the scope, so a property-scope record cannot stand in for the company's.
+    const ok = (data.scope === 'company' && data.scopeId === companyId) || (data.scope === 'property' && typeof data.scopeId === 'string' && UUID.test(data.scopeId));
+    if (!ok || id !== stableId('settings', data.scope, data.scopeId)) return rejected('invalid');
+  }
+  const stored = await getRow(c, companyId, id);
+  if (!mayWrite(role, type, data)) return rejected('forbidden', stored);
+  if (stored && stored.type !== type) return rejected('wrong_type', stored);
+
+  let at = updatedAt;
+  const clamped = at.getTime() > now.getTime() + FUTURE_SLACK_MS;
+  if (clamped) at = now;
+  if (stored && !(at.getTime() > new Date(stored.updated_at).getTime())) return { id, status: 'stale', record: envelope(stored) };
+
+  const parentTypes = PARENT_TYPES[type];
+  if (parentTypes && !r.parentId) return rejected('parent_missing', stored);
+  if (parentTypes) {
+    const parent = await getRow(c, companyId, r.parentId);
+    if (!parent) return rejected('parent_missing', stored);
+    if (!parentTypes.includes(parent.type)) return rejected('wrong_type', stored);
+  }
+
+  const final = guardServerFields(type, stored, data);
+  const row = await putRecord(c, companyId, { id, type, parentId: parentTypes ? r.parentId : null, data: final, updatedAt: at, updatedBy: actor.id, deletedAt });
+
+  // One chosen bid per trade per turn.
+  if (type === 'bid' && !deletedAt && final.chosen === true) {
+    for (const other of await rowsByParent(c, companyId, r.parentId)) {
+      if (other.type === 'bid' && other.id !== id && other.data.trade === final.trade && other.data.chosen === true) {
+        await putRecord(c, companyId, { id: other.id, type: 'bid', parentId: other.parent_id, data: { ...other.data, chosen: false },
+          updatedAt: now, updatedBy: null, deletedAt: other.deleted_at });
+      }
+    }
+  }
+  const changed = clamped || !isDeepStrictEqual(final, data);
+  return { id, status: 'applied', ...(changed && { record: row }) };
+}
+
+// Applies a push batch in array order, in one transaction. Locks the company first so the stale checks
+// below see every earlier commit.
+async function applyRecords(companyId, actor, role, records) {
+  return db.tx(async (c) => {
+    await bumpSeq(c, companyId, 0);
+    const now = new Date();
+    const results = [];
+    for (const r of records) results.push(await applyOne(c, companyId, actor, role, r, now));
+    return results;
+  });
+}
+
+// ── Members ─────────────────────────────────────────────────
+const getMembership = async (companyId, userId) => {
+  const { rows } = await exec(null,
+    `SELECT * FROM mt_memberships WHERE company_id = $1 AND user_id = $2 AND status = 'active' AND deleted_at IS NULL`, [companyId, userId]);
+  return rows[0] || null;
+};
+
+const listMembers = async (companyId) => {
+  const { rows } = await exec(null,
+    `SELECT m.id, m.email, m.role, m.owner_id, m.status, u.name
+     FROM mt_memberships m LEFT JOIN mt_users u ON u.id = m.user_id
+     WHERE m.company_id = $1 AND m.deleted_at IS NULL ORDER BY m.created_at`, [companyId]);
+  return rows.map((r) => ({ id: r.id, email: r.email, name: r.name || null, role: r.role, ownerId: r.owner_id || null, status: r.status }));
+};
+
+const getMemberByEmail = async (companyId, email) => {
+  const { rows } = await exec(null, `SELECT * FROM mt_memberships WHERE company_id = $1 AND email = $2`, [companyId, email]);
+  return rows[0] || null;
+};
+
+const getMember = async (companyId, id) => {
+  const { rows } = await exec(null, `SELECT * FROM mt_memberships WHERE company_id = $1 AND id = $2 AND deleted_at IS NULL`, [companyId, id]);
+  return rows[0] || null;
+};
+
+const addMember = (c, companyId, m) => exec(c,
+  `INSERT INTO mt_memberships (id, company_id, user_id, email, role, owner_id, status, updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+  [m.id, companyId, m.userId || null, m.email, m.role, m.ownerId || null, m.status, m.actorId || null]);
+
+// Brings a removed membership back as a new invite.
+const reviveMember = (companyId, id, m) => exec(null,
+  `UPDATE mt_memberships SET role = $3, owner_id = $4, status = 'invited', user_id = NULL, deleted_at = NULL, updated_at = $5, updated_by = $6
+   WHERE company_id = $1 AND id = $2`, [companyId, id, m.role, m.ownerId || null, new Date(), m.actorId || null]);
+
+const updateMember = (companyId, id, { role, deleted, actorId }) => exec(null,
+  `UPDATE mt_memberships SET role = $3, deleted_at = $4, updated_at = $5, updated_by = $6 WHERE company_id = $1 AND id = $2`,
+  [companyId, id, role, deleted ? new Date() : null, new Date(), actorId || null]);
+
+const countRegionals = async (companyId) => {
+  const { rows } = await exec(null,
+    `SELECT COUNT(*) AS n FROM mt_memberships WHERE company_id = $1 AND role = 'regional' AND status = 'active' AND deleted_at IS NULL`, [companyId]);
+  return Number(rows[0].n);
+};
+
+// ── Link bindings ───────────────────────────────────────────
+// The one lookup that starts from a link, not a company: a public page finds its company here.
+const bindingFor = async (linkId) => {
+  const { rows } = await exec(null, `SELECT company_id, turn_id FROM mt_link_bindings WHERE link_id = $1`, [linkId]);
+  return rows[0] || null;
+};
+
+const addBinding = (c, companyId, linkId, turnId, createdBy) => exec(c,
+  `INSERT INTO mt_link_bindings (link_id, company_id, turn_id, created_by) VALUES ($1,$2,$3,$4)`, [linkId, companyId, turnId, createdBy || null]);
+
+// A contractor's answer to a bound bid link becomes the bid StableID(linkId, email), keeping chosen and
+// deletedAt. `r` has the bid_responses column names. `lines` is the sheet the bid priced (priced lines that
+// carry rate_key and qty in the link payload).
+async function recordBidResponse(c, companyId, turnId, link, r) {
+  const p = link.payload || {};
+  const id = stableId(link.id, String(r.email).trim().toLowerCase());
+  const stored = await getRow(c, companyId, id);
+  const sheet = {};
+  for (const l of [...list(p.lines), ...list(p.scope && p.scope.lines)]) {
+    if (l && l.ref && typeof l.rate_key === 'string' && typeof l.qty === 'number') sheet[l.ref] = { ref: l.ref, rateKey: l.rate_key, quantity: l.qty };
+  }
+  const prices = r.line_prices || {};
+  const data = {
+    trade: p.trade, source: 'link', linkId: link.id, bidder: r.bidder_name,
+    ...(r.company && { company: r.company }), email: r.email, ...(r.phone && { phone: r.phone }),
+    totalCents: Math.round(Number(r.total) * 100),
+    linePricesCents: Object.fromEntries(Object.entries(prices).map(([ref, v]) => [ref, Math.round(Number(v) * 100)])),
+    ...(r.notes && { notes: r.notes }), submittedAt: iso(r.submitted_at),
+    chosen: !!(stored && stored.data.chosen === true),
+    lines: Object.keys(prices).filter((ref) => sheet[ref]).map((ref) => sheet[ref]),
+  };
+  return putRecord(c, companyId, { id, type: 'bid', parentId: turnId, data, updatedAt: new Date(), updatedBy: null, deletedAt: stored ? stored.deleted_at : null });
+}
+
+// Writes an owner's decision (or none, to just make sure the record exists) on the approval of a bound link.
+async function recordApprovalDecision(c, companyId, turnId, link, decision) {
+  const id = stableId('approval', link.id);
+  const stored = await getRow(c, companyId, id);
+  const { images, ...summary } = link.payload || {};
+  const base = stored ? stored.data : {
+    channel: 'link', linkId: link.id, sentAt: iso(link.created_at), totalCents: Math.round(Number((link.payload || {}).total || 0) * 100),
+    showMarkup: false, summary: { ...summary, images: [] },
+  };
+  const data = decision ? {
+    ...base, decision: decision.decision, decidedAt: iso(decision.at), decidedByName: decision.name, decidedVia: 'link',
+    ...(decision.comment ? { comment: decision.comment } : {}),
+  } : base;
+  return putRecord(c, companyId, { id, type: 'approval', parentId: turnId, data, updatedAt: new Date(), updatedBy: null, deletedAt: stored ? stored.deleted_at : null });
+}
+
+// ── Files ───────────────────────────────────────────────────
+const getFile = async (c, companyId, id) => {
+  const { rows } = await exec(c, `SELECT * FROM mt_files WHERE company_id = $1 AND id = $2 AND deleted_at IS NULL`, [companyId, id]);
+  return rows[0] || null;
+};
+
+const createFile = (c, companyId, f) => exec(c,
+  `INSERT INTO mt_files (company_id, id, kind, size_bytes, sha256, content_type, created_by, updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$7)`,
+  [companyId, f.id, f.kind, f.size, f.sha256, f.contentType, f.createdBy]);
+
+// Compare-and-set on the offset, so two uploads of the same chunk cannot both land.
+const advanceFile = async (c, companyId, id, offset, length) => {
+  const { rows } = await exec(c,
+    `UPDATE mt_files SET received_bytes = received_bytes + $4, updated_at = $5
+     WHERE company_id = $1 AND id = $2 AND received_bytes = $3 AND completed_at IS NULL RETURNING received_bytes`,
+    [companyId, id, offset, length, new Date()]);
+  return rows.length === 1;
+};
+
+const completeFile = (c, companyId, id, at) =>
+  exec(c, `UPDATE mt_files SET completed_at = $3, updated_at = $3 WHERE company_id = $1 AND id = $2`, [companyId, id, at]);
+
+const resetFile = (c, companyId, id) =>
+  exec(c, `UPDATE mt_files SET received_bytes = 0, updated_at = $3 WHERE company_id = $1 AND id = $2`, [companyId, id, new Date()]);
+
+const putPart = (c, companyId, id, offset, buf) =>
+  exec(c, `INSERT INTO mt_file_parts (company_id, file_id, offset_bytes, data) VALUES ($1,$2,$3,$4)`, [companyId, id, offset, buf]);
+
+const readParts = async (c, companyId, id) => {
+  const { rows } = await exec(c, `SELECT data FROM mt_file_parts WHERE company_id = $1 AND file_id = $2 ORDER BY offset_bytes`, [companyId, id]);
+  return rows.map((r) => Buffer.from(r.data));
+};
+
+const dropParts = (c, companyId, id) => exec(c, `DELETE FROM mt_file_parts WHERE company_id = $1 AND file_id = $2`, [companyId, id]);
+
+module.exports = {
+  envelope, getRecord: getRow, putRecord, pull, applyRecords, bumpSeq,
+  getMembership, listMembers, getMemberByEmail, getMember, addMember, reviveMember, updateMember, countRegionals,
+  bindingFor, addBinding, recordBidResponse, recordApprovalDecision,
+  getFile, createFile, advanceFile, completeFile, resetFile, putPart, readParts, dropParts,
+};
