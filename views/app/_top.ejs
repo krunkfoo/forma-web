@@ -14,17 +14,19 @@ const roleName = { manager: 'Manager', regional: 'Regional manager', owner_viewe
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title><%= title %> · MakeTurn</title>
+<link rel="icon" href="/maketurn/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/maketurn/apple-touch-icon.png">
 <link rel="stylesheet" href="/app/app.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <% if (web.bare) { %>
-<div class="auth"><div><div style="text-align:center"><span class="brand">maketurn</span></div>
+<div class="auth"><div><div style="text-align:center"><span class="brand"><img class="mark" src="/maketurn/mark-dark.svg" alt="" width="34" height="24">maketurn</span></div>
 <main id="main" class="acard" tabindex="-1">
 <% } else { %>
 <div class="app">
 <aside class="side" aria-label="Sidebar">
-  <a class="brand" href="/app/board"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="square" aria-hidden="true"><line x1="4" y1="3" x2="4" y2="21"/><line x1="4" y1="3" x2="21" y2="3"/></svg>maketurn</a>
+  <a class="brand" href="/app/board"><img class="mark" src="/maketurn/mark.svg" alt="" width="30" height="21">maketurn</a>
   <div class="co"><%= web.company.name %></div>
   <% if (web.memberships.length > 1) { %>
   <form class="co" method="post" action="/app/company"><label class="sr" for="company">Company</label>
