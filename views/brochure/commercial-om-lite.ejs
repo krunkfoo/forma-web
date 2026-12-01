@@ -20,6 +20,8 @@
 <% v.order.forEach((s) => { %><%- include('_om-' + s, { next: () => ++n }) %><% }) %>
 <section class="page om-5">
   <div class="stack om">
+    <% const closer = v.rest[v.rest.length - 1] || v.hero; %>
+    <% if (v.draft || !closer) { %>
     <div class="map">
       <div class="card">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="color:var(--accent)"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg>
@@ -27,6 +29,9 @@
         <span>Map, nearby transit and area notes to be added.</span>
       </div>
     </div>
+    <% } else { %>
+    <div class="map hero"><img src="<%= closer.url %>" alt="<%= closer.caption || v.name %>"></div>
+    <% } %>
     <div class="side">
       <p class="eyebrow">Contact</p>
       <h2 class="display" style="font-size:22pt;margin-top:.1in">Speak with the listing broker</h2>

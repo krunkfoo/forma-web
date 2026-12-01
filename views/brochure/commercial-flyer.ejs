@@ -1,6 +1,6 @@
 <%- include('_head') %>
 <%# Letter landscape, two or three pages. Page 1 is the cover, page 2 the offering, page 3 (when there are floor plans) the plans, two floors to a page. %>
-<% const pages = v.chunk(v.floors, 2); const last = pages.length ? 3 : 2; %>
+<% const pages = v.pages; const last = pages.length ? 3 : 2; %>
 <section class="page fly-1">
   <div class="hero">
     <% if (v.hero) { %><img src="<%= v.hero.url %>" alt="<%= v.hero.caption || v.name %>"><% } else if (v.draft) { %><%- v.add('a cover photo') %><% } %>
