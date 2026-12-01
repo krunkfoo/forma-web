@@ -133,6 +133,37 @@ test('the approval payload the app sends is accepted, with unquoted prices', asy
   assert.deepEqual([r.chosen_options, r.colour_choice], [{ F1: 'B' }, 'Cream']);
 });
 
+// The same optionLines JSON FormaCore's testApprovalShowsTheManagersPicksAndTheOwnersLines encodes.
+// P1 was picked by the manager (`chosen`), F1 is left to the owner. `total` already includes the picked P1.
+const MIXED = `[{"ref":"P1","room":"Bedroom","work":"Walls","options":[{"id":"A","label":"Touch up","price":150},{"id":"B","label":"Repaint","price":600}],"chosen":"B"},
+  {"ref":"F1","room":"Bedroom","work":"Floor","options":[{"id":"A","label":"Clean","price":200},{"id":"B","label":"Replace","price":500}]}]`;
+const mixedPayload = () => ({ property: 'Unit 1', rooms: [], bids: [], total: 700, images: [], optionLines: JSON.parse(MIXED) });
+
+test('a line the manager picked is shown as decided, and the total counts it once', async () => {
+  const link = await mkLink('approval', mixedPayload());
+  const page = (await request(app).get('/a/' + tokenOf(link.url))).text;
+  assert.match(page, /Decided by your property manager/);
+  assert.match(page, /P1[\s\S]{0,80}Repaint[\s\S]{0,40}\$600\.00/);
+  assert.doesNotMatch(page, /name="option_0"/, 'the owner does not choose the manager\'s line');
+  assert.match(page, /name="option_1" value="B"/);
+  assert.match(page, /\$900.{1,3}\$1,200 depending on options/, '$700 already holds P1; only F1 ranges');
+  const decidedOnly = mixedPayload();
+  decidedOnly.optionLines = decidedOnly.optionLines.slice(0, 1);
+  const p2 = (await request(app).get('/a/' + tokenOf((await mkLink('approval', decidedOnly)).url))).text;
+  assert.match(p2, /id="total">\$700\.00/);
+  assert.doesNotMatch(p2, /Choose your options|depending on options/);
+});
+
+test('approving needs only the owner\'s lines, and the answer holds only the owner\'s picks', async () => {
+  const link = await mkLink('approval', mixedPayload());
+  assert.equal((await answer(link, {})).status, 400, 'F1 still needs a pick');
+  assert.equal((await answer(link, { option_0: 'A', option_1: 'B' })).status, 200);
+  assert.deepEqual((await getLink(link)).body.responses[0].chosen_options, { F1: 'B' });
+  const bad = mixedPayload();
+  bad.optionLines[0].chosen = 'Z';
+  assert.equal((await request(app).post('/api/links').set(KEY).send({ kind: 'approval', title: 'x', payload: bad })).status, 400);
+});
+
 test('a bound approval record carries chosenOptions and colourChoice', async () => {
   const team = await t.makeTeam('op');
   const { turn } = await t.makeTurn(team.manager, team.companyId, 1);

@@ -35,8 +35,16 @@
 </div>
 <% } %>
 
-<% const optionLines = list(p.optionLines); %>
-<% if (optionLines.length) { %>
+<% const optionLines = list(p.optionLines); const decided = optionLines.filter((l) => l.chosen != null); %>
+<% if (decided.length) { %>
+<h2 style="font-size:1.4rem">Decided by your property manager</h2>
+<ul>
+  <% decided.forEach((l) => { const o = l.options.find((x) => x.id === l.chosen); %>
+  <li><strong><%= l.ref %></strong> <%= [l.room, l.work].filter(Boolean).join(' ') %>: <%= o.label %> <%= o.price == null ? '(not quoted)' : money(o.price) %></li>
+  <% }) %>
+</ul>
+<% } %>
+<% if (optionLines.length > decided.length) { %>
 <h2 style="font-size:1.4rem">Choose your options</h2>
 <p class="notice" role="note">Some work isn't decided yet. Please pick an option for each line.</p>
 <% } %>
@@ -45,7 +53,7 @@
 
 <% if (error) { %><p class="err" role="alert"><%= error %></p><% } %>
 <form method="post" class="form-card" style="margin-top:20px">
-  <% optionLines.forEach((l, i) => { %>
+  <% optionLines.forEach((l, i) => { if (l.chosen != null) return; %>
   <fieldset class="field">
     <legend><strong><%= l.ref %></strong> <%= [l.room, l.work].filter(Boolean).join(' ') %></legend>
     <% l.options.forEach((o) => { %>
@@ -73,7 +81,7 @@
     <button class="btn ghost" type="submit" name="decision" value="changes">Request changes</button>
   </div>
 </form>
-<% if (optionLines.length) { %>
+<% if (optionLines.length > decided.length) { %>
 <script>
   (function () {
     var base = <%= Math.round(Number(p.total || 0) * 100) %>;

@@ -7,7 +7,7 @@ const mt = require('../db/mt');
 const { requireMtSession, requireMember } = require('../middleware/mtAuth');
 const { stableId, lowerIds } = require('../lib/stableId');
 const authRoutes = require('./mtAuth');
-const { isOptionLine, optionsProblem, spread, rangeText } = require('../lib/mtOptions');
+const { isOptionLine, isDecided, optionsProblem, spread, rangeText } = require('../lib/mtOptions');
 
 const router = express.Router();
 
@@ -152,8 +152,9 @@ function validatePayload(kind, p) {
     const badOptions = bidLines(p).map((l) => l.options != null && optionsProblem(l.options)).find(Boolean);
     if (badOptions) return badOptions;
   } else {
-    const badLine = list(p.optionLines).find((l) => !l || typeof l.ref !== 'string' || optionsProblem(l.options));
-    if (badLine !== undefined) return 'optionLines need a string ref and options [{id, label, price}] with unique ids';
+    const badLine = list(p.optionLines).find((l) => !l || typeof l.ref !== 'string' || optionsProblem(l.options)
+      || (isDecided(l) && !l.options.some((o) => o.id === l.chosen)));
+    if (badLine !== undefined) return 'optionLines need a string ref and options [{id, label, price}] with unique ids, and chosen must be one of them';
     const images = list(p.images);
     if (images.length > MAX_IMAGES) return `at most ${MAX_IMAGES} images`;
     if (images.some((i) => !i || typeof i.data_url !== 'string' || i.data_url.length > MAX_IMAGE_CHARS || !JPEG_DATA_URL.test(i.data_url))) {
@@ -435,7 +436,7 @@ router.post('/b/:token', noStore, submitLimit, wrap(async (req, res) => {
 
 // The approval total in cents, as { total, range } for the page: the owner's chosen options, or a range until they choose.
 function approvalTotal(p, chosen) {
-  const groups = list(p.optionLines).map((l) => (chosen[l.ref] ? l.options.filter((o) => o.id === chosen[l.ref]) : l.options).map((o) => o.price));
+  const groups = list(p.optionLines).filter((l) => !isDecided(l)).map((l) => (chosen[l.ref] ? l.options.filter((o) => o.id === chosen[l.ref]) : l.options).map((o) => o.price));
   const r = spread(Math.round(Number(p.total || 0) * 100), groups);
   return { range: rangeText(r), shown: r.min / 100 };
 }
@@ -454,6 +455,7 @@ router.post('/a/:token', noStore, submitLimit, wrap(async (req, res) => {
   // Options and colour: form fields (option_0, colourChoice) or the JSON contract (chosenOptions, colourChoice).
   const chosenOptions = {};
   list(p.optionLines).forEach((l, i) => {
+    if (isDecided(l)) return;
     const given = b.chosenOptions && typeof b.chosenOptions === 'object' ? b.chosenOptions[l.ref] : b['option_' + i];
     if (l.options.some((o) => o.id === given)) chosenOptions[l.ref] = given;
   });
@@ -461,7 +463,7 @@ router.post('/a/:token', noStore, submitLimit, wrap(async (req, res) => {
   const colours = list(p.colourOptions);
   let error = null;
   if (!name || (b.decision !== 'approved' && b.decision !== 'changes')) error = 'Please enter your name and choose Approve or Request changes.';
-  else if (b.decision === 'approved' && list(p.optionLines).some((l) => !chosenOptions[l.ref])) error = 'Please choose an option for each line that has options.';
+  else if (b.decision === 'approved' && list(p.optionLines).some((l) => !isDecided(l) && !chosenOptions[l.ref])) error = 'Please choose an option for each line that has options.';
   else if (b.decision === 'approved' && p.colourPending && !colourChoice) error = 'Please choose a colour.';
   else if (colourChoice && colours.length && !colours.some((c) => c && c.name === colourChoice)) error = 'Please choose a colour from the list.';
   if (error) {
