@@ -158,6 +158,27 @@ test('/pilot: step 1 shows the optional step 2 form with a skip; honeypot and co
   assert.equal((await db.query("SELECT role FROM pilot_signups WHERE email='pat@example.org'")).rows[0].role, 'Painting');
 });
 
+test('/pilot: broker sign-ups are stored by source, get a neutral thank-you and a "Broker signup" email subject', async () => {
+  const sent = [];
+  const realFetch = global.fetch;
+  process.env.RESEND_API_KEY = 'k'; process.env.NOTIFY_EMAIL = 'me@example.org';
+  global.fetch = async (url, opts) => { sent.push(JSON.parse(opts.body).subject); return { ok: true }; };
+  try {
+    const r = await request(app).post('/pilot').type('form').send({ email: 'bo@example.org', name: 'Bo Broker', company: 'Acme Realty', source: 'brokers' });
+    assert.equal(r.status, 200);
+    assert.match(r.text, /Thanks — we'll be in touch about getting you set up to scan and build brochures\./);
+    assert.doesNotMatch(r.text.replace(/\/maketurn\//g, ""), /MakeTurn|turn|pilot/i);
+    assert.equal(tokenIn(r.text), undefined);
+    assert.equal((await db.query("SELECT source FROM pilot_signups WHERE email='bo@example.org'")).rows[0].source, 'brokers');
+    assert.deepEqual(sent, ['Broker signup: Bo Broker']);
+    sent.length = 0;
+    await request(app).post('/pilot').type('form').send({ email: 'pm@example.org', name: 'Pam M', source: 'pilot' });
+    assert.deepEqual(sent, ['MakeTurn pilot sign-up: Pam M']);
+  } finally {
+    global.fetch = realFetch; delete process.env.RESEND_API_KEY; delete process.env.NOTIFY_EMAIL;
+  }
+});
+
 test('links API: auth and secret checks', async () => {
   process.env.MAKETURN_APP_KEY = '';
   assert.equal((await request(app).post('/api/links').send({})).status, 503);

@@ -141,8 +141,13 @@ test('brochures page for brokers is served at /brokers', async () => {
   const r = await request(app).get('/brokers/');
   assert.equal(r.status, 200);
   assert.match(r.text, /Forma/);
-  assert.doesNotMatch(r.text, /MakeTurn|mailto:/);
+  assert.doesNotMatch(r.text.replace('From the makers of MakeTurn', ''), /MakeTurn|mailto:/);
+  assert.match(r.text, /From the makers of MakeTurn/);
+  assert.match(r.text, /<meta name="robots" content="noindex">/);
+  assert.match(r.text, /<figcaption[^>]*>Preview<\/figcaption>/);
   assert.match(r.text, /action="\/pilot"/);
   assert.match(r.text, /name="source" value="brokers"/);
   assert.match(r.text, /\/brokers\/demo\.gif/);
+  assert.equal((await request(app).get('/brokers/demo.gif')).status, 200);
+  for (const f of ['/robots.txt', '/sitemap.xml']) assert.doesNotMatch((await request(app).get(f)).text, /brokers/);
 });

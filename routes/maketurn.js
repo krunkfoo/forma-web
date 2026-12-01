@@ -81,7 +81,9 @@ router.post('/pilot', limiter(10, 60 * 60 * 1000), async (req, res) => {
     console.error('POST /pilot error', err);
     return res.status(500).render('maketurn/notice', { title: 'Something went wrong', message: 'Please try again in a few minutes.' });
   }
-  await notifyPilot(`MakeTurn pilot sign-up: ${name}`, { Name: name, Email: email, ...row });
+  const broker = row.source === 'brokers';
+  await notifyPilot(`${broker ? 'Broker signup' : 'MakeTurn pilot sign-up'}: ${name}`, { Name: name, Email: email, ...row });
+  if (broker) return res.render('broker-thanks');
   res.render('maketurn/pilot-thanks', { token: row.source === 'contractors' ? null : token, contractor: row.source === 'contractors' });
 });
 
