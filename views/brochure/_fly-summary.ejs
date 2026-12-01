@@ -1,0 +1,7 @@
+<% const list = [...v.terms, ...v.facts]; %>
+<% if (list.length) { %>
+<div data-section="summary">
+  <h3 class="sec">Offering summary</h3>
+  <table class="kv"><% list.forEach((r) => { %><tr><th><%= r.k %></th><td><%= r.v %><% if (r.mark) { %><span class="mk">measured</span><% } %></td></tr><% }) %></table>
+</div>
+<% } %>

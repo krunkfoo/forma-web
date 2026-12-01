@@ -174,13 +174,6 @@ test('the empty pages say something plain', async () => {
   }
 });
 
-test('the CSV import answers 501 for now', async () => {
-  const team = await t.makeTeam('wi');
-  const r = await post(team.manager, '/app/import/units', {}, team.companyId);
-  assert.equal(r.status, 501);
-  assert.equal((await request(app).post('/app/import/units')).status, 302);
-});
-
 test('app copy has no dashes as punctuation', () => {
   const root = path.join(__dirname, '..');
   const files = fs.readdirSync(path.join(root, 'views/app')).map((f) => 'views/app/' + f).concat(['public/app/app.js', 'lib/mtView.js', 'lib/mtCharts.js', 'routes/mtWeb.js']);

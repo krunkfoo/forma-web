@@ -1,0 +1,6 @@
+<% const shown = v.rest.slice(0, 3); %>
+<% if (shown.length) { %>
+<div data-section="photos">
+  <% shown.forEach((p) => { %><%- include('_fig', { p }) %><% }) %>
+</div>
+<% } %>

@@ -1,0 +1,10 @@
+<div data-section="floorplan">
+  <h3 class="sec">Floor plan</h3>
+  <% if (!v.floors.length && v.draft) { %><p><%- v.add('a floor plan') %></p><% } %>
+  <% v.floors.forEach((fl) => { %>
+  <div class="floor">
+    <% if (v.floors.length > 1) { %><h3 class="fl"><%= fl.floor %><small><%= fl.total.toLocaleString('en-US') %> SF</small></h3><% } %>
+    <%- include('_plan', { fl }) %>
+  </div>
+  <% }) %>
+</div>

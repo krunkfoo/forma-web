@@ -72,9 +72,9 @@ const PARENT_TYPES = {
   settings: null, owner: null, property: null,
   floorPlan: ['property'], unit: ['property'], turn: ['unit'],
   roomDecision: ['turn'], damagePin: ['turn'], checkAnswer: ['turn'], bid: ['turn'], approval: ['turn'],
-  link: ['turn'], rateSample: ['turn'], photo: ['turn', 'floorPlan'],
+  link: ['turn'], rateSample: ['turn'], photo: ['turn', 'floorPlan'], tag: ['turn'],
 };
-const WALKER_TYPES = ['floorPlan', 'unit', 'turn', 'roomDecision', 'damagePin', 'checkAnswer', 'photo'];
+const WALKER_TYPES = ['floorPlan', 'unit', 'turn', 'roomDecision', 'damagePin', 'checkAnswer', 'photo', 'tag'];
 
 function mayWrite(role, type, data) {
   if (type === 'settings') return data.scope === 'company' ? role === 'regional' : role === 'manager' || role === 'regional';
@@ -349,7 +349,39 @@ const readParts = async (c, companyId, id) => {
 
 const dropParts = (c, companyId, id) => exec(c, `DELETE FROM mt_file_parts WHERE company_id = $1 AND file_id = $2`, [companyId, id]);
 
+// ── Account deletion ────────────────────────────────────────
+// Whether anyone but this user is an active member. Pending invites do not count.
+const hasOtherMember = async (c, companyId, userId) => {
+  const { rows } = await exec(c,
+    `SELECT COUNT(*) AS n FROM mt_memberships WHERE company_id = $1 AND user_id <> $2 AND status = 'active' AND deleted_at IS NULL`, [companyId, userId]);
+  return Number(rows[0].n) > 0;
+};
+
+// Keeps the company and its records, but nothing may point at the user. Content and seq are left as they are.
+async function forgetUser(c, companyId, userId) {
+  const p = [companyId, userId];
+  await exec(c, `UPDATE mt_records SET updated_by = NULL WHERE company_id = $1 AND updated_by = $2`, p);
+  await exec(c, `UPDATE mt_files SET created_by = NULL WHERE company_id = $1 AND created_by = $2`, p);
+  await exec(c, `UPDATE mt_files SET updated_by = NULL WHERE company_id = $1 AND updated_by = $2`, p);
+  await exec(c, `UPDATE mt_link_bindings SET created_by = NULL WHERE company_id = $1 AND created_by = $2`, p);
+  await exec(c, `UPDATE mt_memberships SET updated_by = NULL WHERE company_id = $1 AND updated_by = $2`, p);
+}
+
+// Removes everything under the company. Returns the ids of its public links. The caller then deletes those link
+// rows and the company row itself (db/mtAccounts.js deleteLinks, deleteCompany), which belong to no company_id.
+async function deleteCompany(c, companyId) {
+  const { rows } = await exec(c, `SELECT link_id FROM mt_link_bindings WHERE company_id = $1`, [companyId]);
+  await exec(c, `DELETE FROM mt_link_bindings WHERE company_id = $1`, [companyId]);
+  await exec(c, `DELETE FROM mt_file_parts WHERE company_id = $1`, [companyId]);
+  await exec(c, `DELETE FROM mt_files WHERE company_id = $1`, [companyId]);
+  await exec(c, `DELETE FROM mt_records WHERE company_id = $1`, [companyId]);
+  await exec(c, `DELETE FROM mt_memberships WHERE company_id = $1`, [companyId]);
+  return rows.map((r) => r.link_id);
+}
+
 module.exports = {
+  RECORD_TYPES: Object.keys(PARENT_TYPES),
+  hasOtherMember, forgetUser, deleteCompany,
   envelope, getRecord: getRow, putRecord, listRecords, pull, applyRecords, bumpSeq,
   getMembership, listMembers, listPeople, getMemberByEmail, getMember, addMember, reviveMember, updateMember, countRegionals,
   bindingFor, addBinding, bidLinksFor, bidResponsesFor, recordBidResponse, recordApprovalDecision,

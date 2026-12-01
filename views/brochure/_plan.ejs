@@ -1,0 +1,15 @@
+<div class="fp<%= locals.col ? ' col' : '' %>">
+  <div class="fp-art"><%- fl.svg %><% if (fl.drawn) { %><p class="note">Schematic drawn from the room sizes. Boxes are in proportion to area, not wall for wall.</p><% } %></div>
+  <% if (fl.rooms.length) { %>
+  <div class="fp-tab">
+    <table class="sf">
+      <thead><tr><th>Room</th><th>Size (W × L)</th><th class="n">SF<% if (fl.allMeasured) { %><span class="mk">measured</span><% } %></th></tr></thead>
+      <tbody>
+      <% fl.rooms.forEach((r) => { %><tr><td><%= r.name %></td><td class="d"><%= r.dims %></td><td class="n"><%= r.sf.toLocaleString('en-US') %><% if (r.measured && !fl.allMeasured) { %><span class="mk">measured</span><% } %></td></tr>
+      <% }) %>
+      </tbody>
+      <tfoot><tr><td colspan="2">Total</td><td class="n"><%= fl.total.toLocaleString('en-US') %></td></tr></tfoot>
+    </table>
+  </div>
+  <% } %>
+</div>

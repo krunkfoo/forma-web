@@ -1,0 +1,12 @@
+<% v.floors.forEach((fl) => { %>
+<section class="page om-4">
+  <div class="stack om">
+    <div class="head">
+      <div><p class="eyebrow">Floor plan</p><h2 class="display"><%= fl.floor %> floor</h2></div>
+      <span class="fl"><%= fl.total.toLocaleString('en-US') %> SF<% if (fl.allMeasured) { %><span class="mk">measured</span><% } %></span>
+    </div>
+    <%- include('_plan', { fl }) %>
+  </div>
+  <%- include('_foot', { n: next() }) %>
+</section>
+<% }) %>

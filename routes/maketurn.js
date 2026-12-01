@@ -35,46 +35,81 @@ const limiter = (limit, windowMs) => rateLimit({
 });
 
 // ── Pilot sign-ups ──────────────────────────────────────────
+const FOLLOWUP_HOURS = 24;  // how long the thank-you page's step 2 can still add to the sign-up
+const orNull = (v) => v || null;
+
+async function notifyPilot(subject, fields) {
+  if (!process.env.RESEND_API_KEY || !process.env.NOTIFY_EMAIL) return;
+  try {
+    await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: 'onboarding@resend.dev',
+        to: process.env.NOTIFY_EMAIL,
+        subject,
+        text: Object.entries(fields).map(([k, v]) => `${k}: ${v}`).join('\n'),
+      }),
+    });
+  } catch (err) {
+    console.error('[Pilot] Resend error:', err);  // the sign-up is already stored
+  }
+}
+
+// Step 1: name, email and the next turn. The older fields are still accepted (the contractor form sends some).
 router.post('/pilot', limiter(10, 60 * 60 * 1000), async (req, res) => {
   const b = req.body || {};
-  if (clip(b.website)) return res.render('maketurn/pilot-thanks');  // honeypot: drop silently
+  if (clip(b.website)) return res.render('maketurn/pilot-thanks', { token: null });  // honeypot: drop silently
   const name = clip(b.name);
   const email = clip(b.email);
   if (!name || !/^\S+@\S+\.\S+$/.test(email)) {
     return res.status(400).render('maketurn/notice', { title: 'Check your details', message: 'Please go back and enter your name and a valid email.' });
   }
   const row = {
-    company: clip(b.company), role: clip(b.role), next_turn_date: clip(b.next_turn_date, 40),
-    turns_per_year: clip(b.turns_per_year, 40), contractor_workflow: clip(b.contractor_workflow, 60),
-    phone_model: clip(b.phone_model), source: clip(b.source, 40),
+    company: orNull(clip(b.company)), role: orNull(clip(b.role)), next_turn_date: orNull(clip(b.next_turn_date, 40)),
+    turns_per_year: orNull(clip(b.turns_per_year, 40)), contractor_workflow: orNull(clip(b.contractor_workflow, 60)),
+    phone_model: orNull(clip(b.phone_model)), source: orNull(clip(b.source, 40)),
   };
+  const token = randomToken();  // lets step 2 find this row without exposing its id; only the hash is stored
   try {
     await db.query(
-      `INSERT INTO pilot_signups (name, company, role, next_turn_date, turns_per_year, contractor_workflow, phone_model, email, source)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [name, row.company, row.role, row.next_turn_date, row.turns_per_year, row.contractor_workflow, row.phone_model, email, row.source]
+      `INSERT INTO pilot_signups (name, company, role, next_turn_date, turns_per_year, contractor_workflow, phone_model, email, source, followup_token_hash)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [name, row.company, row.role, row.next_turn_date, row.turns_per_year, row.contractor_workflow, row.phone_model, email, row.source, sha256(token)]
     );
   } catch (err) {
     console.error('POST /pilot error', err);
     return res.status(500).render('maketurn/notice', { title: 'Something went wrong', message: 'Please try again in a few minutes.' });
   }
-  if (process.env.RESEND_API_KEY && process.env.NOTIFY_EMAIL) {
-    try {
-      await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from: 'onboarding@resend.dev',
-          to: process.env.NOTIFY_EMAIL,
-          subject: `MakeTurn pilot sign-up: ${name}`,
-          text: [`Name: ${name}`, `Email: ${email}`, ...Object.entries(row).map(([k, v]) => `${k}: ${v}`)].join('\n'),
-        }),
-      });
-    } catch (err) {
-      console.error('[Pilot] Resend error:', err);  // sign-up is already stored
-    }
+  await notifyPilot(`MakeTurn pilot sign-up: ${name}`, { Name: name, Email: email, ...row });
+  res.render('maketurn/pilot-thanks', { token: row.source === 'contractors' ? null : token, contractor: row.source === 'contractors' });
+});
+
+// Step 2 (optional): adds the extra answers to the same row, found by the token step 1 returned.
+router.post('/pilot/details', limiter(10, 60 * 60 * 1000), async (req, res) => {
+  const b = req.body || {};
+  const cutoff = new Date(Date.now() - FOLLOWUP_HOURS * 3600 * 1000);
+  const fields = {
+    company: orNull(clip(b.company)), turns_per_year: orNull(clip(b.turns_per_year, 40)),
+    contractor_workflow: orNull(clip(b.contractor_workflow, 60)), phone_model: orNull(clip(b.phone_model)),
+  };
+  let found;
+  try {
+    ({ rows: found } = await db.query(
+      `UPDATE pilot_signups SET company=COALESCE($1, company), turns_per_year=COALESCE($2, turns_per_year),
+         contractor_workflow=COALESCE($3, contractor_workflow), phone_model=COALESCE($4, phone_model)
+       WHERE followup_token_hash=$5 AND created_at > $6 RETURNING name, email`,
+      [fields.company, fields.turns_per_year, fields.contractor_workflow, fields.phone_model, sha256(clip(b.token, 100)), cutoff]
+    ));
+  } catch (err) {
+    console.error('POST /pilot/details error', err);
+    return res.status(500).render('maketurn/notice', { title: 'Something went wrong', message: 'Please try again in a few minutes.' });
   }
-  res.render('maketurn/pilot-thanks');
+  if (!found.length) {
+    return res.status(400).render('maketurn/notice', { title: 'This page has expired', message: 'Your sign-up is already saved. You can add these details when we email you.' });
+  }
+  await notifyPilot(`MakeTurn pilot details: ${found[0].name}`, { Name: found[0].name, Email: found[0].email, ...fields });
+  res.render('maketurn/pilot-thanks', { token: null, saved: true });
 });
 
 // ── App API (X-App-Key) ─────────────────────────────────────

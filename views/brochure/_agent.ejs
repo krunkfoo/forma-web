@@ -1,0 +1,13 @@
+<% const a = v.agent; %>
+<div class="agent">
+  <% if (a.logoUrl) { %><img class="logo" src="<%= a.logoUrl %>" alt=""><% } else { %><span class="logo"><%= a.initials %></span><% } %>
+  <div>
+    <div class="nm"><%= a.name %></div>
+    <div class="br"><%= a.brokerage %></div>
+    <div class="ct">
+      <% if (a.phone) { %><%= a.phone %><br><% } else if (v.draft) { %><%- v.add('phone') %><br><% } %>
+      <% if (a.email) { %><%= a.email %><% } else if (v.draft) { %><%- v.add('email') %><% } %>
+    </div>
+    <% if (a.license) { %><div class="lic"><%= a.license %></div><% } %>
+  </div>
+</div>

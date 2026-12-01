@@ -1,0 +1,36 @@
+<%- include('_head') %>
+<%# Two letter pages, portrait. Page 1 sells, page 2 proves it: the plan, the rooms and the photos. %>
+<section class="page res-1">
+  <div class="hero">
+    <% if (v.hero) { %><img src="<%= v.hero.url %>" alt="<%= v.hero.caption || v.name %>"><% } else if (v.draft) { %><%- v.add('a cover photo') %><% } %>
+    <div class="scrim"></div>
+    <div class="top">
+      <div class="brand"><% if (v.agent.logoUrl) { %><img class="logo" src="<%= v.agent.logoUrl %>" alt=""><% } else { %><span class="logo"><%= v.agent.initials %></span><% } %><span><%= v.agent.brokerage %></span></div>
+      <% if (v.ribbon) { %><span class="chip"><%= v.ribbon %></span><% } %>
+    </div>
+  </div>
+  <div class="body">
+    <% if (v.place) { %><p class="eyebrow"><%= v.place %></p><% } %>
+    <h1 class="display"><%= v.d.headline %></h1>
+    <div class="idrow">
+      <p class="addr"><%= v.name %></p>
+      <%- include('_price') %>
+    </div>
+    <%- include('_tiles', { tiles: v.tiles }) %>
+    <div class="cols">
+      <p class="intro"><% if (v.d.intro) { %><%= v.d.intro %><% } else { %><%- v.add('a description') %><% } %></p>
+      <%- include('_agent') %>
+    </div>
+  </div>
+  <%- include('_foot', { n: 1 }) %>
+</section>
+<section class="page res-2">
+  <div class="stack">
+    <div class="head"><h2 class="display">Floor plan &amp; details</h2><% if (v.place) { %><span class="eyebrow"><%= v.place %></span><% } %></div>
+    <% v.order.forEach((s) => { %><%- include('_res-' + s) %><% }) %>
+    <p class="disc"><%= v.d.disclaimer %></p>
+  </div>
+  <%- include('_foot', { n: 2 }) %>
+</section>
+</body>
+</html>

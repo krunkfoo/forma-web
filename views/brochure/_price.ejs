@@ -1,0 +1,7 @@
+<% if (v.prices.length) { %>
+<div class="price">
+<% v.prices.forEach((p) => { %>
+  <p><% if (p.label) { %><span class="plbl"><%= p.label %></span><% } %><% if (p.add) { %><span class="pv"><span class="add"><%= p.add %></span></span><% } else { %><span class="pv"><%= p.text %></span><% } %><% if (p.note) { %><span class="pn"><%= p.note %></span><% } %></p>
+<% }) %>
+</div>
+<% } %>

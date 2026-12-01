@@ -1,0 +1,21 @@
+<% const addr = v.d.property.address + (v.d.property.unit ? ', ' + v.d.property.unit : '') + (v.place ? ', ' + v.place : ''); const shown = v.rest.slice(0, v.even(Math.min(6, v.rest.length))); %>
+<section class="page om-3">
+  <div class="stack om">
+    <div class="left">
+      <p class="eyebrow">Property details</p>
+      <h2 class="display">The building</h2>
+      <div class="rule"></div>
+      <table class="kv">
+        <tr><th>Address</th><td><%= addr %></td></tr>
+        <% v.facts.forEach((r) => { %><tr><th><%= r.k %></th><td><%= r.v %><% if (r.mark) { %><span class="mk">measured</span><% } %></td></tr><% }) %>
+      </table>
+    </div>
+    <% if (shown.length) { %>
+    <div class="right">
+      <p class="sec">Photos</p>
+      <div class="grid"><% shown.forEach((p) => { %><%- include('_fig', { p }) %><% }) %></div>
+    </div>
+    <% } %>
+  </div>
+  <%- include('_foot', { n: next() }) %>
+</section>

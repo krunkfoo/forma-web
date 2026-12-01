@@ -9,6 +9,7 @@ Contractors price a job on a web page (`/b/<token>`). Owners approve a turnover 
 | `MAKETURN_APP_KEY` | Required. The API returns 503 while it is unset. |
 | `PUBLIC_BASE_URL` | Base of returned URLs. Default `https://maketurn.ai`. |
 | `RESEND_API_KEY`, `NOTIFY_EMAIL` | Optional. Both set: pilot sign-ups are emailed to `NOTIFY_EMAIL`. |
+| `MT_REVIEW_EMAIL`, `MT_REVIEW_CODE` | Optional. Both set: the App Review account (see the end of this file). Unset: off. |
 
 ## API
 
@@ -76,3 +77,14 @@ An unknown id or a wrong secret returns 404 for both calls (the two cases look t
 - `total` and `bids[].total` are numbers (dollars).
 
 All text is escaped when shown. Pages are served with `Cache-Control: no-store`.
+
+## App Review account and account deletion
+
+Apple's reviewers cannot read an emailed sign-in code, and they check that an account can be deleted (Guideline 5.1.1(v)). Set both env vars on the server:
+
+- `MT_REVIEW_EMAIL`: the review email, for example `review@maketurn.ai` (compared in lower case).
+- `MT_REVIEW_CODE`: exactly 6 digits.
+
+When both are set, `POST /api/mt/auth/start` for that email sends no email, and `POST /api/mt/auth/verify` accepts `MT_REVIEW_CODE` for it. Everything else is the normal sign-in: the code works once, expires after 15 minutes and locks after 5 wrong tries (then the reviewer taps "send code" again). Any other email is unaffected. If either var is missing, or the code is not 6 digits, the account is off and the email gets a normal code. Put the email and code in the App Store Connect review notes. Anyone who knows the pair can sign in as that account, so use a mailbox you do not otherwise use, and unset both vars after approval.
+
+`DELETE /api/mt/me` (bearer token or `mt_session` cookie, no body) deletes the signed-in user and answers `204`. The review account is deleted like any other; the next sign-in with the same email and code creates it again with no companies. See `docs/app-store-readiness.md` section 1 for what is removed and kept.

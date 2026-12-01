@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MakeTurn: explore a sample turn</title> <!-- NAME -->
+<meta name="description" content="Demo with sample data. Tap a damage pin, choose the work, and watch the contractor scope and owner packet update.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html"><img class="mark" src="mark-dark.svg" alt="" width="34" height="24">maketurn</a> <!-- NAME -->
+    <nav aria-label="Main">
+      <ul class="nav">
+        <li><a href="index.html#how">How it works</a></li>
+        <li><a href="index.html#sample">Sample scope</a></li>
+        <li><a class="pill" href="pilot.html">Plan a pilot turn</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero grid-bg">
+    <div class="wrap">
+      <p class="eyebrow">Sample turn</p>
+      <h1>Explore a sample turn</h1>
+      <p class="lede">Walk through Unit 04. Tap each pin, choose the work, and watch the contractor scope and the owner packet change.</p>
+      <p class="demo-flag"><span class="tag">Sample</span> Demo with sample data. The unit, sizes and prices are made up, and nothing is saved.</p>
+    </div>
+  </section>
+
+  <section aria-label="Demo with sample data">
+    <div class="wrap demo-grid">
+      <div class="demo-card" id="walk">
+        <h2>1. Walk the unit</h2>
+        <p>Tap a damage pin to see the condition photo and note.</p>
+        <div class="demo-plan">
+          <svg class="plan" viewBox="0 0 390 250" role="img" aria-label="Sample plan of Unit 04 with a living room, a bedroom and a hallway.">
+            <path class="r w" d="M10 10H380V240H10Z"/>
+            <path class="w" d="M230 10V160M10 160H380"/>
+            <path class="gap" d="M70 160H130M280 160H330"/>
+            <path class="g" d="M70 160V130M70 130A60 60 0 0 1 130 160"/>
+            <text x="120" y="32" text-anchor="middle">Living room</text>
+            <text x="305" y="32" text-anchor="middle">Bedroom</text>
+            <text x="195" y="232" text-anchor="middle">Hallway</text>
+            <text class="sm" x="16" y="234">SAMPLE PLAN</text>
+          </svg>
+          <div id="pins"></div>
+        </div>
+        <p class="progress" id="progress" aria-live="polite"></p>
+        <div class="finish">
+          <svg class="mk" id="mk" viewBox="2 16 98 70" aria-hidden="true" focusable="false"><path d="M6 82V20H22L41 49L60 20H96V82H87V29H69V82H60V44L41 73L22 44V82Z" fill="#1E3A2B"/><g class="mk-door"><path d="M87 32L73 37V80L87 82Z" fill="#D8F06A"/><circle cx="77.6" cy="60" r="3.2" fill="#1E3A2B"/></g></svg>
+          <p id="finish-text"></p>
+        </div>
+      </div>
+
+      <div class="demo-card" id="detail" aria-live="polite"></div>
+
+      <div class="scope wide" id="scope">
+        <div class="sheet-head">
+          <div><p class="eyebrow">Unit 04 &middot; <span id="rev">Draft</span></p><h3>Painting scope</h3></div>
+          <span class="tag">Sample</span>
+        </div>
+        <div class="view-bar">
+          <div class="seg" role="group" aria-label="Choose a view">
+            <button type="button" id="v-contractor" aria-pressed="true">Contractor view</button>
+            <button type="button" id="v-owner" aria-pressed="false">Owner view</button>
+          </div>
+          <button type="button" class="demo-reset" id="reset">Start over</button>
+        </div>
+        <div id="view"></div>
+        <p class="small" style="margin:10px 0 0">Demo with sample data. Sizes are measured by phone and contractors verify on site. Colours on screen are approximate.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta grid-bg" aria-labelledby="cta-h">
+    <div class="wrap">
+      <div>
+        <h2 id="cta-h">Bring one upcoming turn.</h2>
+        <p class="lede">We will plan it with you and see how far the scope gets your contractor.</p>
+        <div class="btn-row"><a class="btn" href="pilot.html">Plan my first turn</a></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="foot">
+      <a class="brand" href="index.html"><img class="mark" src="mark-dark.svg" alt="" width="34" height="24">maketurn</a> <!-- NAME -->
+      <ul>
+        <li><a href="pilot.html">Pilot</a></li>
+        <li><a href="property-managers.html">Property managers</a></li>
+        <li><a href="contractors.html">Contractors</a></li>
+        <li><a href="homeowners.html">Homeowners</a></li>
+      </ul>
+    </div>
+    <p>MakeTurn is in pilot. Sizes are measured by phone; contractors verify on site.</p>
+    <p>Paint brands are not affiliated with MakeTurn; colours on screen are approximate.</p> <!-- NAME -->
+  </div>
+</footer>
+<script src="sample-data.js"></script>
+<script src="sample.js"></script>
+</body>
+</html>

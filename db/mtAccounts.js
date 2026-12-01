@@ -71,7 +71,36 @@ const revokeSession = (id, now) => exec(null, 'UPDATE mt_sessions SET revoked_at
 
 const createCompany = (c, id, name) => exec(c, 'INSERT INTO mt_companies (id, name) VALUES ($1,$2)', [id, name]);
 
+// ── Account deletion ────────────────────────────────────────
+// Every company the user has a membership row in, and whether any of those rows is a live (active, not removed) one.
+const companiesOf = async (c, userId) => {
+  const { rows } = await exec(c, 'SELECT company_id, status, deleted_at FROM mt_memberships WHERE user_id = $1 ORDER BY company_id', [userId]);
+  const byCompany = new Map();
+  for (const r of rows) byCompany.set(r.company_id, byCompany.get(r.company_id) || (r.status === 'active' && !r.deleted_at));
+  return [...byCompany].map(([companyId, live]) => ({ companyId, live }));
+};
+
+const deleteCompany = (c, id) => exec(c, 'DELETE FROM mt_companies WHERE id = $1', [id]);
+
+// The public link rows of a deleted company (their bindings are already gone).
+const deleteLinks = async (c, linkIds) => {
+  for (const id of linkIds) {
+    await exec(c, 'DELETE FROM bid_responses WHERE link_id = $1', [id]);
+    await exec(c, 'DELETE FROM approval_responses WHERE link_id = $1', [id]);
+    await exec(c, 'DELETE FROM share_links WHERE id = $1', [id]);
+  }
+};
+
+// The user's own rows. Sign-in rows go by email, so the rate-limit count starts again too.
+const deleteUser = async (c, userId, email) => {
+  await exec(c, 'DELETE FROM mt_sessions WHERE user_id = $1', [userId]);
+  await exec(c, 'DELETE FROM mt_signins WHERE email = $1', [email]);
+  await exec(c, 'DELETE FROM mt_memberships WHERE user_id = $1', [userId]);
+  await exec(c, 'DELETE FROM mt_users WHERE id = $1', [userId]);
+};
+
 module.exports = {
+  companiesOf, deleteCompany, deleteLinks, deleteUser,
   signinCount, createSignin, consumeToken, latestOpenSignin, addAttempt, consumeSignin, findOrCreateUser,
   activateInvites, membershipsOf, createSession, sessionByHash, slideSession, revokeSession, createCompany,
 };

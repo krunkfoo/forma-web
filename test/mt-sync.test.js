@@ -101,6 +101,7 @@ test('the role table: every role against every type', async () => {
     turn: (s) => rec('turn', uuid(), unit, { number: 9 }, s),
     roomDecision: (s) => rec('roomDecision', uuid(), turn, {}, s),
     damagePin: (s) => rec('damagePin', uuid(), turn, {}, s),
+    tag: (s) => rec('tag', uuid(), turn, { kind: 'fridge', note: 'Stays' }, s),
     checkAnswer: (s) => rec('checkAnswer', uuid(), turn, {}, s),
     photo: (s) => rec('photo', uuid(), turn, {}, s),
     bid: (s) => rec('bid', uuid(), turn, { trade: 'painting', source: 'manual', chosen: false }, s),
@@ -108,7 +109,7 @@ test('the role table: every role against every type', async () => {
     link: (s) => rec('link', uuid(), turn, {}, s),
     rateSample: (s) => rec('rateSample', uuid(), turn, {}, s),
   };
-  const walker = ['floorPlan', 'unit', 'turn', 'roomDecision', 'damagePin', 'checkAnswer', 'photo'];
+  const walker = ['floorPlan', 'unit', 'turn', 'roomDecision', 'damagePin', 'checkAnswer', 'photo', 'tag'];
   const allowed = {
     walker,
     manager: Object.keys(makers).filter((k) => k !== 'settingsCompany'),

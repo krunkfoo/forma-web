@@ -1,0 +1,58 @@
+<%
+const p = doc.property, f = p.facts, sale = p.listing.sale || {}, lease = p.listing.lease || {};
+const at = (path) => path.split('.').reduce((o, k) => (o == null ? o : o[k]), doc);
+const val = (path) => { const v = at(path); return v == null ? '' : v; };
+const text = (path, label, extra = '') => `<div class="field"><label for="d-${path}">${label}</label><input id="d-${path}" data-path="${path}" value="${String(val(path)).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" ${extra}></div>`;
+const num = (path, label) => text(path, label, 'type="number" min="0" step="any"');
+const pick = (path, label, options) => `<div class="field"><label for="d-${path}">${label}</label><select id="d-${path}" data-path="${path}">${options.map(([v, l]) => `<option value="${v}"${String(val(path)) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`;
+const DISPLAY = [['', 'Not offered'], ['show', 'Show the price'], ['on_request', 'On request'], ['hide', 'Hide']];
+const measured = [['Building area', f.buildingSf, 'SF'], ['Ceiling height', f.ceilingFt, 'ft']].filter((m) => m[1]);
+%>
+<%- include('_top') %>
+<div class="ph-head"><div><h1><%= p.address %></h1><div class="sub"><%= p.city || '' %></div></div><div class="sp"></div>
+  <a class="btn ghost" href="/app/brochures">All brochures</a>
+  <a class="btn" href="/app/brochures/<%= id %>/print?print=1" target="_blank" rel="noopener">Download PDF</a></div>
+<div class="bro" id="bro" data-id="<%= id %>" data-company="<%= web.company.id %>">
+  <div class="card bro-prev"><iframe id="bro-frame" title="Brochure preview" src="/app/brochures/<%= id %>/print"></iframe></div>
+  <div class="bro-side">
+    <section class="card">
+      <h2>Tell us how to build it</h2>
+      <form id="bro-compose">
+        <div class="field"><label class="sr" for="bro-text">How should the brochure change?</label>
+          <textarea id="bro-text" rows="4" maxlength="2000" placeholder="For example: lead with the loading dock and put the price on request."></textarea></div>
+        <button class="btn" type="submit">Send</button>
+      </form>
+      <div id="bro-msg" class="msg" role="status" hidden></div>
+      <ul id="bro-questions" class="bro-q" hidden></ul>
+      <h3 style="margin:16px 0 6px">History</h3>
+      <ol id="bro-history" class="bro-h">
+        <% history.slice().reverse().forEach((e) => { %><li><b><%= e.instruction %></b><ul><% (e.changes.length ? e.changes : ['No changes']).forEach((c) => { %><li><%= c %></li><% }) %></ul></li><% }) %>
+      </ol>
+      <p id="bro-none" class="muted small"<%- history.length ? ' hidden' : '' %>>Nothing yet.</p>
+    </section>
+    <section class="card">
+      <h2>Details</h2>
+      <% if (measured.length) { %><div class="field"><span class="lbl">Measured facts</span>
+        <% measured.forEach(([label, m, unit]) => { %><div><%= label %>: <b><%= Number(m.value).toLocaleString('en-US', { maximumFractionDigits: 1 }) %> <%= unit %></b><% if (m.source === 'measured') { %> <span class="tag">measured by scan</span><% } %></div><% }) %></div><% } %>
+      <form id="bro-details">
+        <%- text('property.address', 'Address', 'required') %>
+        <div class="grid2"><%- pick('property.kind', 'Kind', [['residential', 'Residential'], ['commercial', 'Commercial']]) %>
+          <%- pick('template', 'Template', templates.map((t) => [t, t.replace(/-/g, ' ')])) %></div>
+        <div class="grid2"><%- pick('property.listing.sale.display', 'Sale', DISPLAY) %><%- num('property.listing.sale.price', 'Sale price') %></div>
+        <div class="grid3"><%- pick('property.listing.lease.display', 'Lease', DISPLAY) %><%- num('property.listing.lease.rate', 'Lease rate') %>
+          <%- pick('property.listing.lease.per', 'Rate per', [['month', 'Month'], ['sf_yr', 'SF per year']]) %></div>
+        <div class="grid4"><%- num('property.facts.beds', 'Beds') %><%- num('property.facts.baths', 'Baths') %><%- num('property.facts.keys', 'Keys') %><%- num('property.facts.yearBuilt', 'Year built') %></div>
+        <%- text('property.facts.zoning', 'Zoning') %>
+        <%- text('headline', 'Headline', 'required') %>
+        <div class="field"><label for="d-intro">Intro</label><textarea id="d-intro" data-path="intro" rows="5"><%= val('intro') %></textarea></div>
+        <h3 style="margin:6px 0 8px">Agent</h3>
+        <div class="grid2"><%- text('agent.name', 'Name', 'required') %><%- text('agent.brokerage', 'Brokerage', 'required') %></div>
+        <div class="grid3"><%- text('agent.phone', 'Phone') %><%- text('agent.email', 'Email') %><%- text('agent.license', 'License') %></div>
+        <button class="btn" type="submit">Save details</button>
+      </form>
+      <div id="bro-save" class="msg" role="status" hidden></div>
+    </section>
+  </div>
+</div>
+<script type="application/json" id="bro-doc"><%- JSON.stringify(doc).replace(/</g, '\\u003c') %></script>
+<%- include('_bottom') %>

@@ -1,0 +1,7 @@
+<% const shown = v.d.highlights.slice(0, 6); %>
+<% if (shown.length) { %>
+<div data-section="highlights">
+  <h3 class="sec">Highlights</h3>
+  <ul class="hl"><% shown.forEach((h) => { %><li><%= h %></li><% }) %></ul>
+</div>
+<% } %>

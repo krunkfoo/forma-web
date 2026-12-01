@@ -48,6 +48,9 @@ test('site is served only on maketurn.ai; other hosts keep today\'s behaviour', 
   assert.match(mt.text, /maketurn/i);
   const css = await request(app).get('/styles.css').set('Host', 'maketurn.ai');
   assert.equal(css.status, 200);
+  for (const f of ['/sample.html', '/sample.js', '/sample-data.js', '/privacy.html']) {
+    assert.equal((await request(app).get(f).set('Host', 'maketurn.ai')).status, 200, f);
+  }
   const other = await request(app).get('/').set('Host', 'forma-web-edud.onrender.com');
   assert.equal(other.status, 200);
   assert.doesNotMatch(other.text, /maketurn/i);
@@ -83,6 +86,76 @@ test('/pilot stores a sign-up and ignores honeypot submissions', async () => {
   assert.equal(bot.status, 200);
   const after = await db.query('SELECT * FROM pilot_signups');
   assert.equal(after.rows.length, 1);
+});
+
+const tokenIn = (html) => (html.match(/name="token" value="([^"]+)"/) || [])[1];
+
+test('/pilot step 1 asks for three things, says what happens next and returns a token, not a row id', async () => {
+  const ok = await request(app).post('/pilot').type('form').send({ email: 'sam@example.org', name: 'Sam Roe', next_turn_date: 'early January', source: 'pilot' });
+  assert.equal(ok.status, 200);
+  assert.match(ok.text, /We'll email you to plan your first turn\./);
+  const token = tokenIn(ok.text);
+  assert.ok(token && token.length >= 32);
+  const { rows } = await db.query("SELECT * FROM pilot_signups WHERE email='sam@example.org'");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].next_turn_date, 'early January');
+  for (const col of ['company', 'role', 'turns_per_year', 'contractor_workflow', 'phone_model']) assert.equal(rows[0][col], null, col);
+  assert.notEqual(rows[0].followup_token_hash, token);  // only the hash is stored
+  assert.doesNotMatch(ok.text, new RegExp(`value="${rows[0].id}"`));
+  assert.doesNotMatch(ok.text, /name="id"/);
+});
+
+test('/pilot/details updates the same row from the token, only that row, and expires', async () => {
+  const a = await request(app).post('/pilot').type('form').send({ email: 'a@example.org', name: 'Ann A' });
+  const b = await request(app).post('/pilot').type('form').send({ email: 'b@example.org', name: 'Bo B' });
+  const [ta, tb] = [tokenIn(a.text), tokenIn(b.text)];
+  assert.notEqual(ta, tb);
+  const before = (await db.query('SELECT COUNT(*) AS n FROM pilot_signups')).rows[0].n;
+
+  const more = { company: 'Ann PM', turns_per_year: '24', contractor_workflow: 'A mix of both', phone_model: 'iPhone 16 Pro' };
+  const ok = await request(app).post('/pilot/details').type('form').send({ token: ta, ...more });
+  assert.equal(ok.status, 200);
+  assert.match(ok.text, /Thanks/);
+  assert.equal((await db.query('SELECT COUNT(*) AS n FROM pilot_signups')).rows[0].n, before);  // updated, not inserted
+  const rowA = (await db.query("SELECT * FROM pilot_signups WHERE email='a@example.org'")).rows[0];
+  assert.equal(rowA.company, 'Ann PM');
+  assert.equal(rowA.turns_per_year, '24');
+  assert.equal(rowA.contractor_workflow, 'A mix of both');
+  assert.equal(rowA.phone_model, 'iPhone 16 Pro');
+  const rowB = (await db.query("SELECT * FROM pilot_signups WHERE email='b@example.org'")).rows[0];
+  assert.equal(rowB.company, null);
+
+  // A blank step 2 keeps what is there; an unknown or missing token changes nothing.
+  await request(app).post('/pilot/details').type('form').send({ token: ta });
+  assert.equal((await db.query("SELECT company FROM pilot_signups WHERE email='a@example.org'")).rows[0].company, 'Ann PM');
+  for (const token of ['nope', '']) {
+    const bad = await request(app).post('/pilot/details').type('form').send({ token, company: 'Hacked' });
+    assert.equal(bad.status, 400);
+  }
+  assert.equal((await db.query("SELECT COUNT(*) AS n FROM pilot_signups WHERE company='Hacked'")).rows[0].n, 0);
+
+  // Step 2 only works for a day after step 1.
+  await db.query("UPDATE pilot_signups SET created_at = NOW() - INTERVAL '2 days' WHERE email='b@example.org'");
+  const late = await request(app).post('/pilot/details').type('form').send({ token: tb, company: 'Too late' });
+  assert.equal(late.status, 400);
+  assert.equal((await db.query("SELECT company FROM pilot_signups WHERE email='b@example.org'")).rows[0].company, null);
+});
+
+test('/pilot: step 1 shows the optional step 2 form with a skip; honeypot and contractor sign-ups get none', async () => {
+  const ok = await request(app).post('/pilot').type('form').send({ email: 'cy@example.org', name: 'Cy C' });
+  for (const name of ['company', 'turns_per_year', 'contractor_workflow', 'phone_model']) assert.match(ok.text, new RegExp(`name="${name}"`));
+  assert.match(ok.text, /Skip for now/);
+
+  const bot = await request(app).post('/pilot').type('form').send({ email: 'bot2@example.org', name: 'Bot', website: 'http://spam' });
+  assert.equal(bot.status, 200);
+  assert.equal(tokenIn(bot.text), undefined);
+  assert.equal((await db.query("SELECT COUNT(*) AS n FROM pilot_signups WHERE email='bot2@example.org'")).rows[0].n, 0);
+
+  const contractor = await request(app).post('/pilot').type('form').send({ email: 'pat@example.org', name: 'Pat P', role: 'Painting', source: 'contractors' });
+  assert.equal(contractor.status, 200);
+  assert.equal(tokenIn(contractor.text), undefined);
+  assert.doesNotMatch(contractor.text, /business days/);
+  assert.equal((await db.query("SELECT role FROM pilot_signups WHERE email='pat@example.org'")).rows[0].role, 'Painting');
 });
 
 test('links API: auth and secret checks', async () => {

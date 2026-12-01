@@ -1,0 +1,51 @@
+<%- include('_head') %>
+<%# Letter landscape, two or three pages. Page 1 is the cover, page 2 the offering, page 3 (when there are floor plans) the plans, two floors to a page. %>
+<% const pages = v.chunk(v.floors, 2); const last = pages.length ? 3 : 2; %>
+<section class="page fly-1">
+  <div class="hero">
+    <% if (v.hero) { %><img src="<%= v.hero.url %>" alt="<%= v.hero.caption || v.name %>"><% } else if (v.draft) { %><%- v.add('a cover photo') %><% } %>
+    <div class="scrim"></div>
+    <% if (v.ribbon) { %><div class="ribbon"><%= v.ribbon %></div><% } %>
+  </div>
+  <div class="panel">
+    <% if (v.place) { %><p class="eyebrow"><%= v.place %></p><% } %>
+    <h1 class="display"><%= v.name %></h1>
+    <p class="sub"><%= v.d.headline %></p>
+    <%- include('_price') %>
+    <%- include('_tiles', { tiles: v.tiles.slice(0, 4), cls: 'g2' }) %>
+    <%- include('_agent') %>
+  </div>
+  <%- include('_foot', { n: 1 }) %>
+</section>
+<section class="page fly-2">
+  <div class="stack fly">
+    <div class="head">
+      <div><p class="eyebrow">The offering</p><h2 class="display">At a glance</h2><div class="rule"></div></div>
+      <p class="lede"><% if (v.d.intro) { %><%= v.d.intro %><% } else { %><%- v.add('a description') %><% } %></p>
+    </div>
+    <div class="cols"><% v.order.forEach((s) => { %><%- include('_fly-' + s) %><% }) %></div>
+    <% if (last === 2) { %><p class="disc"><%= v.d.disclaimer %></p><% } %>
+  </div>
+  <%- include('_foot', { n: 2 }) %>
+</section>
+<% pages.forEach((group, i) => { %>
+<section class="page fly-3">
+  <div class="stack fly">
+    <div class="head">
+      <div><p class="eyebrow">Floor plans</p><h2 class="display"><%= group.map((f) => f.floor).join(' and ') %></h2><div class="rule"></div></div>
+    </div>
+    <div class="floors">
+      <% group.forEach((fl) => { %>
+      <div class="floor">
+        <h3 class="fl"><%= fl.floor %><small><%= fl.total.toLocaleString('en-US') %> SF</small></h3>
+        <%- include('_plan', { fl, col: group.length > 1 }) %>
+      </div>
+      <% }) %>
+    </div>
+    <% if (i === pages.length - 1) { %><p class="disc"><%= v.d.disclaimer %></p><% } %>
+  </div>
+  <%- include('_foot', { n: 3 + i }) %>
+</section>
+<% }) %>
+</body>
+</html>

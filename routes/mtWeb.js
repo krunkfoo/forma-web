@@ -554,9 +554,15 @@ router.post('/settings/:sub', gate, staff, regional, wrap(async (req, res) => {
 }));
 
 // ── CSV unit import ─────────────────────────────────────────
-// The importer is built separately. The page posts here after showing the mapping; until then nothing is saved.
-router.post('/import/units', gate, staff, (req, res) => {
-  res.status(501).json({ error: 'not_built', message: 'Unit import is not built yet. Nothing was saved.' });
-});
+// routes/mtImport.js: /preview shows the guessed mapping, and a post to the root saves.
+router.use('/import/units', gate, staff, require('./mtImport'));
+
+// ── Brochure templates ──────────────────────────────────────
+// routes/brochure.js: sample brochures for each template.
+router.use('/brochure', gate, staff, require('./brochure'));
+
+// ── Saved brochures ─────────────────────────────────────────
+// routes/brochureWeb.js: the list, the editor and the print page. The edits go through /api/brochure.
+router.use('/brochures', gate, staff, require('./brochureWeb'));
 
 module.exports = router;

@@ -21,10 +21,11 @@ app.use((req, res, next) => {
   express.static(path.join(__dirname, 'public/maketurn'))(req, res, next);
 });
 
+app.get('/brokers', (req, res) => res.sendFile(path.join(__dirname, 'public/brokers.html')));  // before static: /brokers/demo.gif may exist as a folder
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use(express.urlencoded({ extended: true }));
-app.use(['/api/links', '/api/mt/links'], express.json({ limit: '1.6mb' }));  // link payloads can be large
+app.use(['/api/links', '/api/mt/links', '/api/brochure'], express.json({ limit: '1.6mb' }));  // link and brochure payloads can be large
 app.use('/api/mt/sync', express.json({ limit: '2mb' }));  // a push batch
 app.use(express.json());
 app.use(cookieParser());
@@ -49,8 +50,10 @@ app.get('/health', async (req, res) => {
 // ── Routes ──────────────────────────────────────────────────
 app.use('/', require('./routes/maketurn'));
 app.use('/api/mt', require('./routes/mtAuth'));
+app.use('/api/mt', require('./routes/mtMe'));
 app.use('/api/mt', require('./routes/mtSync'));
 app.use('/api/mt', require('./routes/mtFiles'));
+app.use('/api/brochure', require('./routes/brochureApi'));
 app.use('/app', require('./routes/mtWeb'));
 app.use('/', require('./routes/auth'));
 app.use('/projects', require('./routes/projects'));

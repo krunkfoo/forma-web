@@ -24,13 +24,22 @@ const startLimit = rateLimit({
   windowMs: HOUR_MS, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' },
 });
 
+// The App Review account (docs/maketurn-links.md): with MT_REVIEW_EMAIL and a 6-digit MT_REVIEW_CODE both set,
+// that email gets the fixed code and no mail. Read on each call; off when either is missing or the code is not 6 digits.
+const isReviewEmail = (addr) => {
+  const code = clip(process.env.MT_REVIEW_CODE);
+  return /^\d{6}$/.test(code) && !!addr && normEmail(process.env.MT_REVIEW_EMAIL) === addr;
+};
+
 // Stores a token and a 6-digit code (hashed) and emails them. Throws if the email cannot be sent.
 async function issueSignin(addr) {
   const id = crypto.randomUUID();
   const token = crypto.randomBytes(32).toString('base64url');
-  const code = String(crypto.randomInt(1000000)).padStart(6, '0');
+  const review = isReviewEmail(addr);
+  const code = review ? clip(process.env.MT_REVIEW_CODE) : String(crypto.randomInt(1000000)).padStart(6, '0');
   const now = new Date();
   await accounts.createSignin({ id, email: addr, tokenHash: sha256(token), codeHash: sha256(`${id}:${code}`), expiresAt: new Date(now.getTime() + TOKEN_MS), createdAt: now });
+  if (review) return;
   const base = (process.env.PUBLIC_BASE_URL || 'https://maketurn.ai').replace(/\/+$/, '');
   await email.sendEmail({
     to: addr,

@@ -1,0 +1,7 @@
+<% if (tiles.length) { %>
+<div class="tiles<%= locals.cls ? ' ' + cls : '' %>">
+<% tiles.forEach((t) => { %>
+  <div class="tile"><span class="v<%= t.value && t.value.length > 6 ? ' long' : '' %>"><% if (t.add) { %><span class="add"><%= t.add %></span><% } else { %><%= t.value %><% if (t.unit) { %><small><%= t.unit %></small><% } %><% } %></span><span class="lbl"><%= t.label %><% if (t.mark) { %><span class="mk">measured</span><% } %></span></div>
+<% }) %>
+</div>
+<% } %>

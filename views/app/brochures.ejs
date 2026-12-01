@@ -1,0 +1,11 @@
+<%- include('_top') %>
+<div class="ph-head"><div><h1>Brochures</h1><div class="sub"><%= rows.length %> <%= rows.length === 1 ? 'brochure' : 'brochures' %></div></div></div>
+<% if (!rows.length) { %>
+  <div class="empty"><b>No brochures yet</b>Brochures you start on the phone appear here, ready to finish at your desk.</div>
+<% } else { %>
+<div class="card scrollx" style="padding:4px 8px"><table>
+  <thead><tr><th>Property</th><th>Template</th><th>Last changed</th></tr></thead>
+  <tbody><% rows.forEach((r) => { %><tr><td><a href="/app/brochures/<%= r.id %>"><b><%= r.doc.property.address %></b></a><% if (r.doc.property.city) { %><br><span class="muted small"><%= r.doc.property.city %></span><% } %></td>
+    <td><%= r.doc.template %></td><td><%= new Date(r.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) %></td></tr><% }) %></tbody></table></div>
+<% } %>
+<%- include('_bottom') %>

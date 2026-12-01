@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= v.name %> · <%= v.d.agent.brokerage %></title>
+<style>
+@page { size: <%= v.landscape ? '11in 8.5in' : '8.5in 11in' %>; margin: 0; }
+:root { --accent: <%= v.accent %>; }
+<%- v.css %>
+</style>
+</head>
+<body class="<%= v.landscape ? 'landscape' : 'portrait' %> <%= v.face %>">

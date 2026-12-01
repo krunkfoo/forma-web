@@ -1,0 +1,19 @@
+<% const shown = v.d.highlights.slice(0, 8); const lease = v.terms.filter((r) => r.k === 'Lease type' || r.k === 'Term'); const list = [...lease, ...v.facts]; %>
+<section class="page om-2">
+  <div class="stack om">
+    <div class="left">
+      <p class="eyebrow">Executive summary</p>
+      <h2 class="display"><%= v.d.headline %></h2>
+      <div class="rule"></div>
+      <p class="intro"><% if (v.d.intro) { %><%= v.d.intro %><% } else { %><%- v.add('a description') %><% } %></p>
+      <% if (shown.length) { %><ul class="hl"><% shown.forEach((h) => { %><li><%= h %></li><% }) %></ul><% } %>
+    </div>
+    <div class="box">
+      <p class="eyebrow">Offering summary</p>
+      <% if (v.ribbon) { %><h3 class="fl" style="margin-top:.08in"><%= v.ribbon %></h3><% } %>
+      <%- include('_price') %>
+      <% if (list.length) { %><table class="kv"><% list.forEach((r) => { %><tr><th><%= r.k %></th><td><%= r.v %><% if (r.mark) { %><span class="mk">measured</span><% } %></td></tr><% }) %></table><% } %>
+    </div>
+  </div>
+  <%- include('_foot', { n: next() }) %>
+</section>
