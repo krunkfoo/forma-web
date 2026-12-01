@@ -7,6 +7,7 @@ const mt = require('../db/mt');
 const { requireMtSession, requireMember } = require('../middleware/mtAuth');
 const { stableId, lowerIds } = require('../lib/stableId');
 const authRoutes = require('./mtAuth');
+const { isOptionLine, optionsProblem, spread, rangeText } = require('../lib/mtOptions');
 
 const router = express.Router();
 
@@ -148,7 +149,11 @@ function validatePayload(kind, p) {
     const odd = bidLines(p).some((l) => (l.rateKey != null && typeof l.rateKey !== 'string')
       || (l.rate_key != null && typeof l.rate_key !== 'string') || (l.qty != null && !Number.isFinite(l.qty)));
     if (odd) return 'line rateKey must be a string and qty a number';
+    const badOptions = bidLines(p).map((l) => l.options != null && optionsProblem(l.options)).find(Boolean);
+    if (badOptions) return badOptions;
   } else {
+    const badLine = list(p.optionLines).find((l) => !l || typeof l.ref !== 'string' || optionsProblem(l.options));
+    if (badLine !== undefined) return 'optionLines need a string ref and options [{id, label, price}] with unique ids';
     const images = list(p.images);
     if (images.length > MAX_IMAGES) return `at most ${MAX_IMAGES} images`;
     if (images.some((i) => !i || typeof i.data_url !== 'string' || i.data_url.length > MAX_IMAGE_CHARS || !JPEG_DATA_URL.test(i.data_url))) {
@@ -203,10 +208,12 @@ router.get('/api/links/:id', requireAppKey, loadOwnedLink, wrap(async (req, res)
       bidder_name: r.bidder_name, company: r.company, email: r.email, phone: r.phone,
       line_prices: r.line_prices, total: Number(r.total), notes: r.notes, submitted_at: r.submitted_at,
       revision_id: r.revision_id || null, excluded: r.excluded_refs || [], line_notes: r.line_notes || {}, exclusions: r.exclusions || [],
+      option_prices: r.option_prices || {},
+      ...(r.option_prices && Object.keys(r.option_prices).length && { total_max: bidSpread(r.line_prices, r.option_prices).max / 100 }),
     }));
   } else {
-    const { rows } = await db.query('SELECT name, decision, comment, submitted_at FROM approval_responses WHERE link_id=$1 ORDER BY submitted_at DESC, id DESC', [link.id]);
-    responses = rows;
+    const { rows } = await db.query('SELECT name, decision, comment, submitted_at, chosen_options, colour_choice FROM approval_responses WHERE link_id=$1 ORDER BY submitted_at DESC, id DESC', [link.id]);
+    responses = rows.map((r) => ({ ...r, chosen_options: r.chosen_options || {} }));
   }
   res.json({ kind: link.kind, status: linkStatus(link), responses });
 }));
@@ -278,9 +285,9 @@ router.post('/api/mt/links/bind', requireMtSession, requireMember('manager', 're
     if (link.kind === 'bid') {
       for (const r of await latestBidResponses(q, link.id)) await mt.recordBidResponse(c, req.companyId, turnId, link, r);
     } else {
-      const { rows: answers } = await q('SELECT name, decision, comment, submitted_at FROM approval_responses WHERE link_id=$1 ORDER BY submitted_at DESC, id DESC LIMIT 1', [link.id]);
+      const { rows: answers } = await q('SELECT name, decision, comment, submitted_at, chosen_options, colour_choice FROM approval_responses WHERE link_id=$1 ORDER BY submitted_at DESC, id DESC LIMIT 1', [link.id]);
       const a = answers[0];
-      await mt.recordApprovalDecision(c, req.companyId, turnId, link, a && { decision: a.decision, name: a.name, comment: a.comment, at: a.submitted_at });
+      await mt.recordApprovalDecision(c, req.companyId, turnId, link, a && { decision: a.decision, name: a.name, comment: a.comment, at: a.submitted_at, chosenOptions: a.chosen_options, colourChoice: a.colour_choice });
     }
   });
   res.json({ status: 'bound' });
@@ -301,6 +308,11 @@ router.post('/api/mt/approvals/:id/record', requireMtSession, requireMember('man
   });
   res.json({ approval });
 }));
+
+// Lowest and highest bid total in cents: the plain line prices plus the cheapest and dearest quoted option of each option line.
+const bidSpread = (linePrices, optionPrices) => spread(
+  Object.values(linePrices || {}).reduce((a, v) => a + Math.round(Number(v) * 100), 0),
+  Object.values(optionPrices || {}).map((o) => Object.values(o)));
 
 // The latest answer per email, newest first (as GET /api/links/:id returns them).
 async function latestBidResponses(q, linkId) {
@@ -363,20 +375,30 @@ router.post('/b/:token', noStore, submitLimit, wrap(async (req, res) => {
   // Form fields (price_0, excluded_0, note_0) or the JSON contract (lines: [{ref, price, excluded, note}]).
   const sent = Array.isArray(b.lines) ? new Map(b.lines.filter((l) => l && l.ref).map((l) => [l.ref, l])) : null;
   const prices = {};
+  const optionPrices = {};
+  const unpriced = [];
   const lineNotes = {};
   const excludedRefs = [];
-  let cents = 0;
   let bad = false;
+  const number = (v) => {  // a blank is null (not quoted); anything but a plain non-negative number sets `bad`
+    const raw = String(v == null ? '' : v).replace(/[$,\s]/g, '');
+    if (raw === '') return null;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0 || n > 1e9) { bad = true; return null; }
+    return Math.round(n * 100) / 100;
+  };
   lines.forEach((l, i) => {
     const x = sent ? (sent.get(l.ref) || {}) : { price: b['price_' + i], excluded: b['excluded_' + i], note: b['note_' + i] };
     if (clip(x.note, 500)) lineNotes[l.ref] = clip(x.note, 500);
     if (x.excluded === true || x.excluded === 'on' || x.excluded === 'true') { excludedRefs.push(l.ref); return; }
-    const raw = String(x.price == null ? '' : x.price).replace(/[$,\s]/g, '');
-    if (raw === '') return;
-    const n = Number(raw);
-    if (!Number.isFinite(n) || n < 0 || n > 1e9) { bad = true; return; }
-    prices[l.ref] = Math.round(n * 100) / 100;
-    cents += Math.round(n * 100);
+    if (isOptionLine(l)) {
+      const given = sent ? (x.optionPrices || {}) : Object.fromEntries(l.options.map((o, j) => [o.id, b[`opt_${i}_${j}`]]));
+      optionPrices[l.ref] = Object.fromEntries(l.options.map((o) => [o.id, number(given[o.id])]));
+      if (Object.values(optionPrices[l.ref]).every((v) => v == null)) unpriced.push(l.ref);
+      return;
+    }
+    const n = number(x.price);
+    if (n != null) prices[l.ref] = n;
   });
   const exclusions = (Array.isArray(b.exclusions) ? b.exclusions : String(b.exclusions || '').split('\n'))
     .map((x) => clip(x)).filter(Boolean).slice(0, 20);
@@ -385,15 +407,17 @@ router.post('/b/:token', noStore, submitLimit, wrap(async (req, res) => {
   let error = null;
   if (!name || !/^\S+@\S+\.\S+$/.test(email)) error = 'Please enter your name and a valid email.';
   else if (bad) error = 'Prices must be plain numbers, for example 450 or 450.50.';
-  else if (!Object.keys(prices).length) error = 'Please enter a price for at least one line.';
+  else if (unpriced.length) error = `Please price at least one option for ${unpriced.join(', ')}.`;
+  else if (!Object.keys(prices).length && !Object.keys(optionPrices).length) error = 'Please enter a price for at least one line.';
   if (error) return res.status(400).render('maketurn/bid', { p: link.payload, lines, list, error, form: b });
 
-  const total = cents / 100;  // computed here, never taken from the browser
+  const range = bidSpread(prices, optionPrices);
+  const total = range.min / 100;  // computed here, never taken from the browser. With options it is the lowest total.
   const insert = (q) => q(
-    `INSERT INTO bid_responses (link_id, bidder_name, company, email, phone, line_prices, total, notes, revision_id, excluded_refs, line_notes, exclusions)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+    `INSERT INTO bid_responses (link_id, bidder_name, company, email, phone, line_prices, total, notes, revision_id, excluded_refs, line_notes, exclusions, option_prices)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
     [link.id, name, clip(b.company), email, clip(b.phone, 40), JSON.stringify(prices), total, clip(b.notes, 4000),
-     currentRev || null, JSON.stringify(excludedRefs), JSON.stringify(lineNotes), JSON.stringify(exclusions)]
+     currentRev || null, JSON.stringify(excludedRefs), JSON.stringify(lineNotes), JSON.stringify(exclusions), JSON.stringify(optionPrices)]
   );
   const binding = await mt.bindingFor(link.id);
   if (!binding) await insert((sql, params) => db.query(sql, params));
@@ -406,12 +430,19 @@ router.post('/b/:token', noStore, submitLimit, wrap(async (req, res) => {
       });
     });
   }
-  res.render('maketurn/bid-thanks', { total: money(total), token: req.params.token });
+  res.render('maketurn/bid-thanks', { total: rangeText(range) || money(total), token: req.params.token });
 }));
+
+// The approval total in cents, as { total, range } for the page: the owner's chosen options, or a range until they choose.
+function approvalTotal(p, chosen) {
+  const groups = list(p.optionLines).map((l) => (chosen[l.ref] ? l.options.filter((o) => o.id === chosen[l.ref]) : l.options).map((o) => o.price));
+  const r = spread(Math.round(Number(p.total || 0) * 100), groups);
+  return { range: rangeText(r), shown: r.min / 100 };
+}
 
 router.get('/a/:token', noStore, wrap(async (req, res) => {
   const link = await pageLink('approval', req, res);
-  if (link) res.render('maketurn/approval', { p: link.payload, list, money, jpeg: JPEG_DATA_URL, error: null, form: {} });
+  if (link) res.render('maketurn/approval', { p: link.payload, list, money, jpeg: JPEG_DATA_URL, error: null, form: {}, ...approvalTotal(link.payload, {}) });
 }));
 
 router.post('/a/:token', noStore, submitLimit, wrap(async (req, res) => {
@@ -419,21 +450,33 @@ router.post('/a/:token', noStore, submitLimit, wrap(async (req, res) => {
   if (!link) return;
   const b = req.body || {};
   const name = clip(b.name);
-  if (!name || (b.decision !== 'approved' && b.decision !== 'changes')) {
-    return res.status(400).render('maketurn/approval', {
-      p: link.payload, list, money, jpeg: JPEG_DATA_URL, error: 'Please enter your name and choose Approve or Request changes.', form: b,
-    });
+  const p = link.payload;
+  // Options and colour: form fields (option_0, colourChoice) or the JSON contract (chosenOptions, colourChoice).
+  const chosenOptions = {};
+  list(p.optionLines).forEach((l, i) => {
+    const given = b.chosenOptions && typeof b.chosenOptions === 'object' ? b.chosenOptions[l.ref] : b['option_' + i];
+    if (l.options.some((o) => o.id === given)) chosenOptions[l.ref] = given;
+  });
+  const colourChoice = clip(b.colourChoice, 100);
+  const colours = list(p.colourOptions);
+  let error = null;
+  if (!name || (b.decision !== 'approved' && b.decision !== 'changes')) error = 'Please enter your name and choose Approve or Request changes.';
+  else if (b.decision === 'approved' && list(p.optionLines).some((l) => !chosenOptions[l.ref])) error = 'Please choose an option for each line that has options.';
+  else if (b.decision === 'approved' && p.colourPending && !colourChoice) error = 'Please choose a colour.';
+  else if (colourChoice && colours.length && !colours.some((c) => c && c.name === colourChoice)) error = 'Please choose a colour from the list.';
+  if (error) {
+    return res.status(400).render('maketurn/approval', { p, list, money, jpeg: JPEG_DATA_URL, error, form: b, ...approvalTotal(p, chosenOptions) });
   }
   const insert = (q) => q(
-    'INSERT INTO approval_responses (link_id, name, decision, comment) VALUES ($1,$2,$3,$4)',
-    [link.id, name, b.decision, clip(b.comment, 4000)]
+    'INSERT INTO approval_responses (link_id, name, decision, comment, chosen_options, colour_choice) VALUES ($1,$2,$3,$4,$5,$6)',
+    [link.id, name, b.decision, clip(b.comment, 4000), JSON.stringify(chosenOptions), colourChoice || null]
   );
   const binding = await mt.bindingFor(link.id);
   if (!binding) await insert((sql, params) => db.query(sql, params));
   else {
     await db.tx(async (c) => {  // a bound link also updates its turn's approval record
       await insert(txQuery(c));
-      await mt.recordApprovalDecision(c, binding.company_id, binding.turn_id, link, { decision: b.decision, name, comment: clip(b.comment, 4000), at: new Date() });
+      await mt.recordApprovalDecision(c, binding.company_id, binding.turn_id, link, { decision: b.decision, name, comment: clip(b.comment, 4000), at: new Date(), chosenOptions, colourChoice });
     });
   }
   res.render('maketurn/approval-thanks', { approved: b.decision === 'approved' });

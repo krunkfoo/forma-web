@@ -35,11 +35,37 @@
 </div>
 <% } %>
 
-<% if (p.total != null) { %><div class="total"><span>Total</span><span><%= money(p.total) %></span></div><% } %>
+<% const optionLines = list(p.optionLines); %>
+<% if (optionLines.length) { %>
+<h2 style="font-size:1.4rem">Choose your options</h2>
+<p class="notice" role="note">Some work isn't decided yet. Please pick an option for each line.</p>
+<% } %>
+<% if (p.total != null || optionLines.length) { %><div class="total"><span>Total</span><span id="total"><%= range || money(shown) %></span></div><% } %>
 <% if (p.completion_date) { %><p><strong>Expected completion:</strong> <%= p.completion_date %></p><% } %>
 
 <% if (error) { %><p class="err" role="alert"><%= error %></p><% } %>
 <form method="post" class="form-card" style="margin-top:20px">
+  <% optionLines.forEach((l, i) => { %>
+  <fieldset class="field">
+    <legend><strong><%= l.ref %></strong> <%= [l.room, l.work].filter(Boolean).join(' ') %></legend>
+    <% l.options.forEach((o) => { %>
+      <label><input type="radio" name="option_<%= i %>" value="<%= o.id %>" style="width:auto;min-height:0" data-price="<%= o.price == null ? '' : o.price %>" <%= form['option_' + i] === o.id ? 'checked' : '' %>> Option <%= o.id %> <%= o.label %> <%= o.price == null ? '(not quoted)' : money(o.price) %></label><br>
+    <% }) %>
+  </fieldset>
+  <% }) %>
+  <% if (p.colourPending) { %>
+  <% const colours = list(p.colourOptions).filter((c) => c && c.name); %>
+  <% if (colours.length) { %>
+  <fieldset class="field">
+    <legend>Colour</legend>
+    <% colours.forEach((c) => { %>
+      <label><input type="radio" name="colourChoice" value="<%= c.name %>" style="width:auto;min-height:0" <%= form.colourChoice === c.name ? 'checked' : '' %>><% if (/^#[0-9a-fA-F]{6}$/.test(c.hex || '')) { %> <span aria-hidden="true" style="display:inline-block;width:1em;height:1em;vertical-align:middle;border:1px solid #999;background:<%= c.hex %>"></span><% } %> <%= c.name %></label><br>
+    <% }) %>
+  </fieldset>
+  <% } else { %>
+  <div class="field"><label for="colourChoice">Colour</label><input id="colourChoice" name="colourChoice" type="text" maxlength="100" value="<%= form.colourChoice || '' %>"></div>
+  <% } %>
+  <% } %>
   <div class="field"><label for="name">Your name</label><input id="name" name="name" type="text" autocomplete="name" required value="<%= form.name || '' %>"></div>
   <div class="field"><label for="comment">Comment <span class="hint">(optional)</span></label><textarea id="comment" name="comment"><%= form.comment || '' %></textarea></div>
   <div class="actions">
@@ -47,4 +73,31 @@
     <button class="btn ghost" type="submit" name="decision" value="changes">Request changes</button>
   </div>
 </form>
+<% if (optionLines.length) { %>
+<script>
+  (function () {
+    var base = <%= Math.round(Number(p.total || 0) * 100) %>;
+    var groups = {};
+    document.querySelectorAll('input[type=radio][data-price]').forEach(function (r) {
+      (groups[r.name] = groups[r.name] || []).push(r);
+    });
+    function fmt(c, short) {
+      var whole = short && c % 100 === 0;
+      return '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 });
+    }
+    function update() {
+      var lo = base, hi = base;
+      Object.keys(groups).forEach(function (k) {
+        var picked = groups[k].filter(function (r) { return r.checked; });
+        var prices = (picked.length ? picked : groups[k]).map(function (r) { return r.dataset.price; })
+          .filter(function (v) { return v !== ''; }).map(function (v) { return Math.round(Number(v) * 100); });
+        if (prices.length) { lo += Math.min.apply(null, prices); hi += Math.max.apply(null, prices); }
+      });
+      document.getElementById('total').textContent = lo === hi ? fmt(lo) : fmt(lo, true) + '\u2013' + fmt(hi, true) + ' depending on options';
+    }
+    document.querySelectorAll('input[type=radio][data-price]').forEach(function (r) { r.addEventListener('change', update); });
+    update();
+  })();
+</script>
+<% } %>
 <%- include('_foot') %>

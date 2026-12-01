@@ -310,6 +310,8 @@ async function recordApprovalDecision(c, companyId, turnId, link, decision) {
   const data = decision ? {
     ...base, decision: decision.decision, decidedAt: iso(decision.at), decidedByName: decision.name, decidedVia: 'link',
     ...(decision.comment ? { comment: decision.comment } : {}),
+    ...(decision.chosenOptions && Object.keys(decision.chosenOptions).length ? { chosenOptions: decision.chosenOptions } : {}),
+    ...(decision.colourChoice ? { colourChoice: decision.colourChoice } : {}),
   } : base;
   return putRecord(c, companyId, { id, type: 'approval', parentId: turnId, data, updatedAt: new Date(), updatedBy: null, deletedAt: stored ? stored.deleted_at : null });
 }

@@ -3,6 +3,7 @@
   const scope = p.scope || null;
   const notes = list(p.notes);
   const checks = list(p.checks);
+  const hasOptions = lines.some((l) => Array.isArray(l.options) && l.options.length);
   const qty = (l) => {
     if (l.confidence === 'missing' || l.quantity == null || l.quantity === '') return l.confidence ? 'Measure on site' : '';
     if (typeof l.quantity !== 'number') return l.quantity;
@@ -24,6 +25,8 @@
     <ul><% list(scope.exclusions).forEach((x) => { %><li><%= x %></li><% }) %></ul>
   <% } %>
 <% } %>
+
+<% if (hasOptions) { %><p class="notice" role="note">Some work isn't decided yet. Price each option; the manager chooses after pricing.</p><% } %>
 
 <% if (error) { %><p class="err" role="alert"><%= error %></p><% } %>
 
@@ -49,7 +52,15 @@
           </td>
           <td><input type="checkbox" name="excluded_<%= i %>" value="on" aria-label="<%= l.ref %> is not included in my bid" style="width:auto;min-height:0" <%= form['excluded_' + i] ? 'checked' : '' %> data-excl></td>
           <td><input name="note_<%= i %>" type="text" maxlength="500" aria-label="Your note for <%= l.ref %>" value="<%= form['note_' + i] || '' %>"></td>
-          <td class="price"><input name="price_<%= i %>" type="text" inputmode="decimal" autocomplete="off" aria-label="Price for <%= l.ref %>" value="<%= form['price_' + i] || '' %>" data-price<%= form['excluded_' + i] ? ' disabled' : '' %>></td>
+          <td class="price">
+          <% if (Array.isArray(l.options) && l.options.length) { %>
+            <% l.options.forEach((o, j) => { %>
+              <label>Option <%= o.id %> <%= o.label %> $<input name="opt_<%= i %>_<%= j %>" type="text" inputmode="decimal" autocomplete="off" aria-label="Price for <%= l.ref %> option <%= o.id %>, blank if not quoted" value="<%= form['opt_' + i + '_' + j] || '' %>" data-opt<%= form['excluded_' + i] ? ' disabled' : '' %>></label><br>
+            <% }) %>
+          <% } else { %>
+            <input name="price_<%= i %>" type="text" inputmode="decimal" autocomplete="off" aria-label="Price for <%= l.ref %>" value="<%= form['price_' + i] || '' %>" data-price<%= form['excluded_' + i] ? ' disabled' : '' %>>
+          <% } %>
+          </td>
         </tr>
       <% }) %>
       </tbody>
@@ -86,21 +97,39 @@
 </form>
 <script>
   (function () {
-    var inputs = document.querySelectorAll('[data-price]');
-    document.querySelectorAll('[data-excl]').forEach(function (box, i) {
-      box.addEventListener('change', function () { inputs[i].disabled = box.checked; update(); });
-    });
+    var rows = document.querySelectorAll('tbody tr');
     var out = document.getElementById('total');
-    function update() {
-      var cents = 0;
-      inputs.forEach(function (el) {
-        if (el.disabled) return;
-        var n = parseFloat(el.value.replace(/[$,\s]/g, ''));
-        if (isFinite(n) && n > 0) cents += Math.round(n * 100);
+    document.querySelectorAll('[data-excl]').forEach(function (box) {
+      box.addEventListener('change', function () {
+        box.closest('tr').querySelectorAll('[data-price],[data-opt]').forEach(function (el) { el.disabled = box.checked; });
+        update();
       });
-      out.textContent = '$' + (cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    });
+    function cents(el) {
+      var n = parseFloat(el.value.replace(/[$,\s]/g, ''));
+      return isFinite(n) && n >= 0 ? Math.round(n * 100) : null;
     }
-    inputs.forEach(function (el) { el.addEventListener('input', update); });
+    function fmt(c, short) {
+      var whole = short && c % 100 === 0;
+      return '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 });
+    }
+    function update() {
+      var lo = 0, hi = 0;
+      rows.forEach(function (row) {
+        row.querySelectorAll('[data-price]:not(:disabled)').forEach(function (el) {
+          var n = cents(el);
+          if (n) { lo += n; hi += n; }
+        });
+        var opts = [];
+        row.querySelectorAll('[data-opt]:not(:disabled)').forEach(function (el) {
+          var n = cents(el);
+          if (n != null) opts.push(n);
+        });
+        if (opts.length) { lo += Math.min.apply(null, opts); hi += Math.max.apply(null, opts); }
+      });
+      out.textContent = lo === hi ? fmt(lo) : fmt(lo, true) + '\u2013' + fmt(hi, true) + ' depending on options';
+    }
+    document.querySelectorAll('[data-price],[data-opt]').forEach(function (el) { el.addEventListener('input', update); });
     update();
   })();
 </script>
