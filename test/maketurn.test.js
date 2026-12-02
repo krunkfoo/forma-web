@@ -255,8 +255,9 @@ test('approval round trip', async () => {
   const page = await request(app).get(`/a/${token}`);
   assert.equal(page.status, 200);
   assert.match(page.headers['cache-control'], /no-store/);
-  assert.match(page.text, /\$3,200\.00/);
-  assert.match(page.text, /Ask a question or request changes/);
+  assert.match(page.text, /id="total">\$3,200</);
+  assert.match(page.text, />Ask a question</);
+  assert.match(page.text, /Bid by Pat Co · valid until [A-Z][a-z]{2} \d{1,2}/);
   assert.match(page.text, /<img src="data:image\/jpeg;base64,\/9j\/4AAQ"/);
   assert.doesNotMatch(page.text, /<script>alert/);
 

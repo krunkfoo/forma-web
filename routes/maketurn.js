@@ -463,7 +463,7 @@ async function tellManager(link, decision, name, comment) {
 
 router.get('/a/:token', noStore, wrap(async (req, res) => {
   const link = await pageLink('approval', req, res);
-  if (link) res.render('maketurn/approval', { p: link.payload, list, money, jpeg: JPEG_DATA_URL, error: null, form: {}, ...approvalTotal(link.payload, {}) });
+  if (link) res.render('maketurn/approval', { p: link.payload, validUntil: link.expires_at, list, jpeg: JPEG_DATA_URL, error: null, form: {}, ...approvalTotal(link.payload, {}) });
 }));
 
 router.post('/a/:token', noStore, submitLimit, wrap(async (req, res) => {
@@ -487,7 +487,7 @@ router.post('/a/:token', noStore, submitLimit, wrap(async (req, res) => {
   else if (b.decision === 'approved' && p.colourPending && !colourChoice) error = 'Please choose a colour.';
   else if (colourChoice && colours.length && !colours.some((c) => c && c.name === colourChoice)) error = 'Please choose a colour from the list.';
   if (error) {
-    return res.status(400).render('maketurn/approval', { p, list, money, jpeg: JPEG_DATA_URL, error, form: b, ...approvalTotal(p, chosenOptions) });
+    return res.status(400).render('maketurn/approval', { p, validUntil: link.expires_at, list, jpeg: JPEG_DATA_URL, error, form: b, ...approvalTotal(p, chosenOptions) });
   }
   const insert = (q) => q(
     'INSERT INTO approval_responses (link_id, name, decision, comment, chosen_options, colour_choice) VALUES ($1,$2,$3,$4,$5,$6)',

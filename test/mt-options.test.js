@@ -91,9 +91,14 @@ test('approval page shows option prices, a colour list and a range total', async
   const page = await request(app).get('/a/' + tokenOf(link.url));
   assert.match(page.text, /name="option_0" value="A"/);
   assert.match(page.text, /name="option_0" value="B"/);
-  assert.match(page.text, /\$200\.00/);
+  assert.match(page.text, /A · Touch up[\s\S]{0,120}\$200</);
+  assert.match(page.text, /fonts\.googleapis\.com[^"]*Archivo[^"]*IBM\+Plex\+Mono/);
+  assert.match(page.text, /href="\/maketurn\/approval\.css"/);
+  assert.match(page.text, /Sent by your property manager/);
+  assert.match(page.text, /Unit 4B turnover/);
+  assert.match(page.text, /Before[\s\S]{0,200}After \(preview\)/);
   assert.match(page.text, /name="colourChoice" value="Swiss Coffee"/);
-  assert.match(page.text, /id="total">\$1,000\.00 \+ your ceiling choice/);
+  assert.match(page.text, /id="total">\$1,000<[\s\S]{0,120}\+ your ceiling choice/);
   assert.match(page.text, /<button[^>]*disabled[^>]*>Pick the ceiling option to approve</);
   const free = apPayload();
   delete free.colourOptions;
@@ -144,21 +149,21 @@ test('a line the manager picked is shown as decided, and the total counts it onc
   const link = await mkLink('approval', mixedPayload());
   const page = (await request(app).get('/a/' + tokenOf(link.url))).text;
   assert.match(page, /Decided by your property manager/);
-  assert.match(page, /P1[\s\S]{0,80}Repaint[\s\S]{0,40}\$600\.00/);
+  assert.match(page, /Bedroom Walls · Repaint[\s\S]{0,120}\$600</);
   assert.doesNotMatch(page, /name="option_0"/, 'the owner does not choose the manager\'s line');
   assert.match(page, /name="option_1" value="B"/);
-  assert.match(page, /id="total">\$700\.00 \+ your floor choice/, '$700 already holds P1; F1 is added when chosen');
+  assert.match(page, /id="total">\$700<[\s\S]{0,120}\+ your floor choice/, '$700 already holds P1; F1 is added when chosen');
   assert.match(page, /Your choice/);
   assert.match(page, /<button[^>]*disabled[^>]*>Pick the floor option to approve</);
   const decidedOnly = mixedPayload();
   decidedOnly.optionLines = decidedOnly.optionLines.slice(0, 1);
   const p2 = (await request(app).get('/a/' + tokenOf((await mkLink('approval', decidedOnly)).url))).text;
-  assert.match(p2, /id="total">\$700\.00/);
+  assert.match(p2, /id="total">\$700</);
   assert.doesNotMatch(p2, /Your choice|your floor choice|Pick the/);
   assert.match(p2, /<button[^>]*>Approve</);
 });
 
-test('a bound approval answer emails the manager who made the link, and the button asks for a question or changes', async () => {
+test('a bound approval answer emails the manager who made the link, and Ask a question sends it', async () => {
   const team = await t.makeTeam('ask');
   const { turn } = await t.makeTurn(team.manager, team.companyId, 1);
   const body = { turnId: turn, kind: 'approval', title: 'ap', payload: mixedPayload(),
