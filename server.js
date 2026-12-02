@@ -28,6 +28,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use(express.urlencoded({ extended: true }));
 app.use(['/api/links', '/api/mt/links', '/api/brochure'], express.json({ limit: '1.6mb' }));  // link and brochure payloads can be large
 app.use('/api/mt/sync', express.json({ limit: '2mb' }));  // a push batch
+app.use('/api/mt/vision/frames', express.json({ limit: '24mb' }));  // 40 base64 JPEGs, at most 400 KB each
 app.use(express.json());
 app.use(cookieParser());
 app.use(optionalAuth);  // attach req.user if token present
@@ -54,6 +55,7 @@ app.use('/api/mt', require('./routes/mtAuth'));
 app.use('/api/mt', require('./routes/mtMe'));
 app.use('/api/mt', require('./routes/mtSync'));
 app.use('/api/mt', require('./routes/mtFiles'));
+app.use('/api/mt', require('./routes/mtVision').createRouter());
 app.use('/api/brochure', require('./routes/brochureApi'));
 app.use('/app', require('./routes/mtWeb'));
 app.use('/', require('./routes/auth'));
