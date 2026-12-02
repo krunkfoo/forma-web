@@ -18,7 +18,8 @@ app.use((req, res, next) => {
   const host = (req.headers.host || '').split(':')[0].toLowerCase();
   if (!/^(www\.)?maketurn\.[a-z]+$/.test(host)) return next();
   if (host !== 'maketurn.ai') return res.redirect(301, 'https://maketurn.ai' + req.originalUrl);
-  express.static(path.join(__dirname, 'public/maketurn'))(req, res, next);
+  if (/^\/(contractors|sample)(\.html)?\/?$/.test(req.path)) return res.redirect(301, '/');  // retired pages
+  express.static(path.join(__dirname, 'public/maketurn'), { extensions: ['html'] })(req, res, next);  // /property-managers -> property-managers.html
 });
 
 app.get('/brokers', (req, res) => res.sendFile(path.join(__dirname, 'public/brokers.html')));  // before static: /brokers/demo.gif may exist as a folder

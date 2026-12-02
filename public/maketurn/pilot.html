@@ -3,48 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Join the MakeTurn pilot</title> <!-- NAME -->
-<meta name="description" content="Sign up for the free MakeTurn pilot. We process your next three vacant-unit turnovers with you."> <!-- NAME -->
+<title>Join the MakeTurn pilot</title>
+<meta name="description" content="Sign up for the free MakeTurn pilot. Bring one upcoming vacant-unit turn and we help you plan it.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap">
-    <a class="brand" href="index.html"><img class="mark" src="mark-dark.svg" alt="" width="34" height="24">maketurn</a> <!-- NAME -->
-    <nav aria-label="Main">
+    <a class="brand" href="/" aria-label="MakeTurn home"><img src="/maketurn/mark-dark.svg" alt="" width="34" height="24">maketurn</a>
+    <nav class="main-nav" aria-label="Main">
       <ul class="nav">
-        <li><a href="index.html#how">How it works</a></li>
-        <li><a href="index.html#sample">Sample scope</a></li>
-        <li><a class="pill" href="pilot.html">Plan a pilot turn</a></li>
+        <li><a href="/property-managers">Property managers</a></li>
+        <li><a href="/brokers">Brokers</a></li>
+        <li><a href="/homeowners">Homeowners</a></li>
+        <li><a href="/app/signin">Sign in</a></li>
       </ul>
+      <a class="btn sm" href="/#who">Get started</a>
+      <details class="menu">
+        <summary>Menu</summary>
+        <ul>
+          <li><a href="/property-managers">Property managers</a></li>
+          <li><a href="/brokers">Brokers</a></li>
+          <li><a href="/homeowners">Homeowners</a></li>
+          <li><a href="/app/signin">Sign in</a></li>
+        </ul>
+      </details>
     </nav>
   </div>
 </header>
 
 <main id="main">
-  <section class="hero grid-bg">
-    <div class="wrap hero-grid" style="align-items:start">
+  <section class="pilot">
+    <div class="wrap pilot-grid">
       <div>
-        <p class="eyebrow">Free pilot</p>
-        <h1>Plan a pilot turn</h1>
-        <p class="lede">Free. Pick one upcoming turn and we plan it with you.</p>
-        <ul class="tick">
-          <li>Best fit: independent rental property managers who use outside contractors.</li>
-          <li>You need an iPhone Pro with LiDAR. No iPhone Pro? Tell us and we will help with the walkthrough.</li>
-          <li>We only ask what we need to follow up.</li>
-        </ul>
+        <p class="kicker">Free pilot</p>
+        <h1>Plan my first turn</h1>
+        <p class="lede">Bring one upcoming vacant unit. We plan it with you.</p>
+        <h2 style="font-size:1.3rem;margin:40px 0 0;letter-spacing:-0.02em">What happens next</h2>
+        <ol class="next-list" style="margin-top:20px">
+          <li><strong>We email you.</strong><span>We pick the upcoming turn and a time that suits you.</span></li>
+          <li><strong>We help with the walkthrough.</strong><span>You scan the unit with your iPhone Pro, and we help with the scope.</span></li>
+          <li><strong>You use your own contractors.</strong><span>Send them the scope by link, then compare their bids.</span></li>
+        </ol>
       </div>
       <div class="form-card">
         <form action="/pilot" method="post">
-          <input type="hidden" name="source" value="pilot">
+          <input type="hidden" name="source" value="pilot" id="source">
           <div aria-hidden="true" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden">
             <label for="p-website">Website</label>
             <input id="p-website" name="website" type="text" tabindex="-1" autocomplete="off">
           </div>
-          
           <div class="field">
             <label for="email">Work email</label>
             <input id="email" name="email" type="email" autocomplete="email" required>
@@ -67,18 +78,16 @@
 
 <footer class="site-footer">
   <div class="wrap">
-    <div class="foot">
-      <a class="brand" href="index.html"><img class="mark" src="mark-dark.svg" alt="" width="34" height="24">maketurn</a> <!-- NAME -->
-      <ul>
-        <li><a href="pilot.html">Pilot</a></li>
-        <li><a href="property-managers.html">Property managers</a></li>
-        <li><a href="contractors.html">Contractors</a></li>
-        <li><a href="homeowners.html">Homeowners</a></li>
-      </ul>
-    </div>
-    <p>MakeTurn is in pilot. Sizes are measured by phone; contractors verify on site.</p> <!-- NAME -->
-    <p>Paint brand names and colour codes belong to their owners. This product is not affiliated with any paint brand. Colours on screen are approximate; check a sample before buying.</p>
+    <p>MakeTurn is in pilot. Sizes are measured by phone; contractors confirm on site.</p>
+    <ul>
+      <li><a href="/property-managers">Property managers</a></li>
+      <li><a href="/brokers">Brokers</a></li>
+      <li><a href="/homeowners">Homeowners</a></li>
+      <li><a href="/pilot.html">Pilot</a></li>
+      <li><a href="/app/signin">Sign in</a></li>
+    </ul>
   </div>
 </footer>
+<script>var s=new URLSearchParams(location.search).get('source');if(s==='brokers'||s==='homeowners')document.getElementById('source').value=s;</script>
 </body>
 </html>

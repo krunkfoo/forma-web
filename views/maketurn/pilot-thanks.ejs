@@ -1,10 +1,7 @@
 <%- include('_head', { title: 'Thank you' }) %>
 <p class="eyebrow">Free pilot</p>
 <h1>Thank you</h1>
-<% if (typeof contractor !== 'undefined' && contractor) { %>
-<p class="lede">We have your details. We'll be in touch when a manager in your area sends a sheet, or when we want your feedback on one.</p>
-<div class="actions"><a class="btn" href="/">Back to the site</a></div>
-<% } else if (typeof saved !== 'undefined' && saved) { %>
+<% if (typeof saved !== 'undefined' && saved) { %>
 <p class="lede">Thanks, that helps. We'll email you to plan your first turn.</p>
 <div class="actions"><a class="btn" href="/">Back to the site</a></div>
 <% } else { %>

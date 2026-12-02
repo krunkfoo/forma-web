@@ -7,6 +7,8 @@ const mt = require('../db/mt');
 const { requireMtSession, requireMember } = require('../middleware/mtAuth');
 const { stableId, lowerIds } = require('../lib/stableId');
 const authRoutes = require('./mtAuth');
+const email = require('../lib/email');
+const accounts = require('../db/mtAccounts');
 const { isOptionLine, isDecided, optionsProblem, spread, rangeText } = require('../lib/mtOptions');
 
 const router = express.Router();
@@ -57,6 +59,8 @@ async function notifyPilot(subject, fields) {
   }
 }
 
+const SOURCES = ['pilot', 'brokers', 'homeowners'];  // which page the sign-up came from
+
 // Step 1: name, email and the next turn. The older fields are still accepted (the contractor form sends some).
 router.post('/pilot', limiter(10, 60 * 60 * 1000), async (req, res) => {
   const b = req.body || {};
@@ -69,7 +73,7 @@ router.post('/pilot', limiter(10, 60 * 60 * 1000), async (req, res) => {
   const row = {
     company: orNull(clip(b.company)), role: orNull(clip(b.role)), next_turn_date: orNull(clip(b.next_turn_date, 40)),
     turns_per_year: orNull(clip(b.turns_per_year, 40)), contractor_workflow: orNull(clip(b.contractor_workflow, 60)),
-    phone_model: orNull(clip(b.phone_model)), source: orNull(clip(b.source, 40)),
+    phone_model: orNull(clip(b.phone_model)), source: SOURCES.includes(b.source) ? b.source : 'pilot',
   };
   const token = randomToken();  // lets step 2 find this row without exposing its id; only the hash is stored
   try {
@@ -85,7 +89,7 @@ router.post('/pilot', limiter(10, 60 * 60 * 1000), async (req, res) => {
   const broker = row.source === 'brokers';
   await notifyPilot(`${broker ? 'Broker signup' : 'MakeTurn pilot sign-up'}: ${name}`, { Name: name, Email: email, ...row });
   if (broker) return res.render('broker-thanks');
-  res.render('maketurn/pilot-thanks', { token: row.source === 'contractors' ? null : token, contractor: row.source === 'contractors' });
+  res.render('maketurn/pilot-thanks', { token });
 });
 
 // Step 2 (optional): adds the extra answers to the same row, found by the token step 1 returned.
@@ -441,6 +445,22 @@ function approvalTotal(p, chosen) {
   return { range: rangeText(r), shown: r.min / 100 };
 }
 
+// Emails the manager who made a bound link when the owner answers. The answer is already saved, so a failed email is only logged.
+async function tellManager(link, decision, name, comment) {
+  try {
+    const creator = await mt.linkCreator(link.id);
+    const to = creator && await accounts.userEmail(creator);
+    if (!to) return;
+    const p = link.payload || {};
+    const what = [p.property, p.unit].filter(Boolean).join(' ');
+    await email.sendEmail({ to, subject: `${decision === 'approved' ? 'Approved' : 'Question or changes'}: ${what}`, text: [
+      `${name} ${decision === 'approved' ? 'approved' : 'asked a question or requested changes on'} ${what}.`,
+      comment ? `\n${comment}` : '', '', 'Open MakeTurn to see the answer.'].join('\n') });
+  } catch (err) {
+    console.error('MakeTurn approval email failed', err.message);
+  }
+}
+
 router.get('/a/:token', noStore, wrap(async (req, res) => {
   const link = await pageLink('approval', req, res);
   if (link) res.render('maketurn/approval', { p: link.payload, list, money, jpeg: JPEG_DATA_URL, error: null, form: {}, ...approvalTotal(link.payload, {}) });
@@ -462,7 +482,7 @@ router.post('/a/:token', noStore, submitLimit, wrap(async (req, res) => {
   const colourChoice = clip(b.colourChoice, 100);
   const colours = list(p.colourOptions);
   let error = null;
-  if (!name || (b.decision !== 'approved' && b.decision !== 'changes')) error = 'Please enter your name and choose Approve or Request changes.';
+  if (!name || (b.decision !== 'approved' && b.decision !== 'changes')) error = 'Please enter your name and choose Approve or Ask a question or request changes.';
   else if (b.decision === 'approved' && list(p.optionLines).some((l) => !isDecided(l) && !chosenOptions[l.ref])) error = 'Please choose an option for each line that has options.';
   else if (b.decision === 'approved' && p.colourPending && !colourChoice) error = 'Please choose a colour.';
   else if (colourChoice && colours.length && !colours.some((c) => c && c.name === colourChoice)) error = 'Please choose a colour from the list.';
@@ -481,6 +501,7 @@ router.post('/a/:token', noStore, submitLimit, wrap(async (req, res) => {
       await mt.recordApprovalDecision(c, binding.company_id, binding.turn_id, link, { decision: b.decision, name, comment: clip(b.comment, 4000), at: new Date(), chosenOptions, colourChoice });
     });
   }
+  if (binding) await tellManager(link, b.decision, name, clip(b.comment, 4000));
   res.render('maketurn/approval-thanks', { approved: b.decision === 'approved' });
 }));
 

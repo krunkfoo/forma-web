@@ -93,7 +93,8 @@ test('approval page shows option prices, a colour list and a range total', async
   assert.match(page.text, /name="option_0" value="B"/);
   assert.match(page.text, /\$200\.00/);
   assert.match(page.text, /name="colourChoice" value="Swiss Coffee"/);
-  assert.match(page.text, /\$1,200.{1,3}\$2,050 depending on options/);
+  assert.match(page.text, /id="total">\$1,000\.00 \+ your ceiling choice/);
+  assert.match(page.text, /<button[^>]*disabled[^>]*>Pick the ceiling option to approve</);
   const free = apPayload();
   delete free.colourOptions;
   const p2 = await request(app).get('/a/' + tokenOf((await mkLink('approval', free)).url));
@@ -146,12 +147,39 @@ test('a line the manager picked is shown as decided, and the total counts it onc
   assert.match(page, /P1[\s\S]{0,80}Repaint[\s\S]{0,40}\$600\.00/);
   assert.doesNotMatch(page, /name="option_0"/, 'the owner does not choose the manager\'s line');
   assert.match(page, /name="option_1" value="B"/);
-  assert.match(page, /\$900.{1,3}\$1,200 depending on options/, '$700 already holds P1; only F1 ranges');
+  assert.match(page, /id="total">\$700\.00 \+ your floor choice/, '$700 already holds P1; F1 is added when chosen');
+  assert.match(page, /Your choice/);
+  assert.match(page, /<button[^>]*disabled[^>]*>Pick the floor option to approve</);
   const decidedOnly = mixedPayload();
   decidedOnly.optionLines = decidedOnly.optionLines.slice(0, 1);
   const p2 = (await request(app).get('/a/' + tokenOf((await mkLink('approval', decidedOnly)).url))).text;
   assert.match(p2, /id="total">\$700\.00/);
-  assert.doesNotMatch(p2, /Choose your options|depending on options/);
+  assert.doesNotMatch(p2, /Your choice|your floor choice|Pick the/);
+  assert.match(p2, /<button[^>]*>Approve</);
+});
+
+test('a bound approval answer emails the manager who made the link, and the button asks for a question or changes', async () => {
+  const team = await t.makeTeam('ask');
+  const { turn } = await t.makeTurn(team.manager, team.companyId, 1);
+  const body = { turnId: turn, kind: 'approval', title: 'ap', payload: mixedPayload(),
+    approval: { totalCents: 70000, showMarkup: false, summary: { property: 'Linden Court', unit: '2A', rooms: [], bids: [], total: 700 } } };
+  const res = await request(app).post('/api/mt/links').set(auth(team.manager.session, team.companyId)).send(body);
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  t.sent.length = 0;
+  assert.equal((await answer(res.body, { decision: 'changes', option_1: '', comment: 'Why is the floor so much?' })).status, 200);
+  const mail = t.sent.find((m) => m.to === 'manager@ask.test');
+  assert.ok(mail, 'the manager is emailed');
+  assert.match(mail.subject, /Unit 1/);
+  assert.match(mail.text, /Olive/);
+  assert.match(mail.text, /Why is the floor so much\?/);
+  assert.match(mail.text, /question|changes/i);
+});
+
+test('an unbound approval answer sends no manager email and still succeeds', async () => {
+  const link = await mkLink('approval', mixedPayload());
+  t.sent.length = 0;
+  assert.equal((await answer(link, { decision: 'changes' })).status, 200);
+  assert.equal(t.sent.length, 0);
 });
 
 test('approving needs only the owner\'s lines, and the answer holds only the owner\'s picks', async () => {

@@ -248,6 +248,12 @@ const bindingFor = async (linkId) => {
   return rows[0] || null;
 };
 
+// The user who made a bound link, or null.
+const linkCreator = async (linkId) => {
+  const { rows } = await exec(null, `SELECT created_by FROM mt_link_bindings WHERE link_id = $1`, [linkId]);
+  return rows[0] ? rows[0].created_by : null;
+};
+
 const addBinding = (c, companyId, linkId, turnId, createdBy) => exec(c,
   `INSERT INTO mt_link_bindings (link_id, company_id, turn_id, created_by) VALUES ($1,$2,$3,$4)`, [linkId, companyId, turnId, createdBy || null]);
 
@@ -386,6 +392,6 @@ module.exports = {
   hasOtherMember, forgetUser, deleteCompany,
   envelope, getRecord: getRow, putRecord, listRecords, pull, applyRecords, bumpSeq,
   getMembership, listMembers, listPeople, getMemberByEmail, getMember, addMember, reviveMember, updateMember, countRegionals,
-  bindingFor, addBinding, bidLinksFor, bidResponsesFor, recordBidResponse, recordApprovalDecision,
+  bindingFor, linkCreator, addBinding, bidLinksFor, bidResponsesFor, recordBidResponse, recordApprovalDecision,
   getFile, createFile, advanceFile, completeFile, resetFile, putPart, readParts, dropParts,
 };

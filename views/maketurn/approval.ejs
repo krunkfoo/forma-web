@@ -44,11 +44,18 @@
   <% }) %>
 </ul>
 <% } %>
-<% if (optionLines.length > decided.length) { %>
-<h2 style="font-size:1.4rem">Choose your options</h2>
-<p class="notice" role="note">Some work isn't decided yet. Please pick an option for each line.</p>
+<%
+  const open = optionLines.length > decided.length;
+  const left = optionLines.filter((l, i) => l.chosen == null && !form['option_' + i]);
+  const works = [...new Set(optionLines.filter((l) => l.chosen == null).map((l) => String(l.work || 'work').toLowerCase()))];
+  const yours = works.length === 1 ? `your ${works[0]} choice` : 'your choices';
+  const wait = works.length === 1 ? `Pick the ${works[0]} option to approve` : 'Pick your options to approve';
+  const approveText = left.length ? wait : 'Approve';
+%>
+<% if (open) { %>
+<h2 style="font-size:1.4rem">Your choice</h2>
 <% } %>
-<% if (p.total != null || optionLines.length) { %><div class="total"><span>Total</span><span id="total"><%= range || money(shown) %></span></div><% } %>
+<% if (p.total != null || optionLines.length) { %><div class="total"><span>Total</span><span id="total"><%= left.length ? money(p.total || 0) + ' + ' + yours : money(shown) %></span></div><% } %>
 <% if (p.completion_date) { %><p><strong>Expected completion:</strong> <%= p.completion_date %></p><% } %>
 
 <% if (error) { %><p class="err" role="alert"><%= error %></p><% } %>
@@ -77,8 +84,8 @@
   <div class="field"><label for="name">Your name</label><input id="name" name="name" type="text" autocomplete="name" required value="<%= form.name || '' %>"></div>
   <div class="field"><label for="comment">Comment <span class="hint">(optional)</span></label><textarea id="comment" name="comment"><%= form.comment || '' %></textarea></div>
   <div class="actions">
-    <button class="btn" type="submit" name="decision" value="approved">Approve</button>
-    <button class="btn ghost" type="submit" name="decision" value="changes">Request changes</button>
+    <button class="btn" id="approve" type="submit" name="decision" value="approved"<%= left.length ? ' disabled' : '' %>><%= approveText %></button>
+    <button class="btn ghost" type="submit" name="decision" value="changes">Ask a question or request changes</button>
   </div>
 </form>
 <% if (optionLines.length > decided.length) { %>
@@ -93,15 +100,18 @@
       var whole = short && c % 100 === 0;
       return '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 });
     }
+    var yours = <%- JSON.stringify(yours) %>, wait = <%- JSON.stringify(wait) %>;
     function update() {
-      var lo = base, hi = base;
+      var sum = base, all = true;
       Object.keys(groups).forEach(function (k) {
         var picked = groups[k].filter(function (r) { return r.checked; });
-        var prices = (picked.length ? picked : groups[k]).map(function (r) { return r.dataset.price; })
-          .filter(function (v) { return v !== ''; }).map(function (v) { return Math.round(Number(v) * 100); });
-        if (prices.length) { lo += Math.min.apply(null, prices); hi += Math.max.apply(null, prices); }
+        if (!picked.length) { all = false; return; }
+        if (picked[0].dataset.price !== '') sum += Math.round(Number(picked[0].dataset.price) * 100);
       });
-      document.getElementById('total').textContent = lo === hi ? fmt(lo) : fmt(lo, true) + '\u2013' + fmt(hi, true) + ' depending on options';
+      document.getElementById('total').textContent = all ? fmt(sum) : fmt(base) + ' + ' + yours;
+      var go = document.getElementById('approve');
+      go.disabled = !all;
+      go.textContent = all ? 'Approve' : wait;
     }
     document.querySelectorAll('input[type=radio][data-price]').forEach(function (r) { r.addEventListener('change', update); });
     update();

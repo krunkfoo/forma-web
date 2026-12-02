@@ -2,84 +2,139 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Forma for brokers: a listing brochure from a walk-through scan</title>
-<meta name="description" content="Scan a property with an iPhone Pro and get a printable listing brochure with a measured floor plan. Residential and commercial, for sale or lease.">
+<title>MakeTurn for brokers: walk it once, hand over a brochure</title>
+<meta name="description" content="Scan a home or a commercial space with an iPhone Pro. Get a measured floor plan and a printable brochure. Say how you want it, and it's rebuilt.">
 <link rel="icon" href="/maketurn/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/maketurn/styles.css">
+<link rel="stylesheet" href="/maketurn/site.css">
+<style>
+.pages{display:grid;grid-template-columns:repeat(2,1fr);gap:24px;margin-top:40px;align-items:start}
+.pages .doc{margin:0}
+.hero figcaption{font-size:.9rem;color:var(--muted);margin-top:8px}
+.hero-demo{margin:0}
+.hero-demo img{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
+.ticks{list-style:none;margin:0;padding:0}
+.ticks li{margin:0 0 14px;padding-left:26px;position:relative}
+.ticks li::before{content:"";position:absolute;left:0;top:.6em;width:10px;height:10px;border-radius:50%;background:var(--green)}
+@media(max-width:560px){.pages{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap">
-    <a class="brand" href="/brokers">Forma</a>
-    <nav aria-label="Main">
+    <a class="brand" href="/" aria-label="MakeTurn home"><img src="/maketurn/mark-dark.svg" alt="" width="34" height="24">maketurn</a>
+    <nav class="main-nav" aria-label="Main">
       <ul class="nav">
-        <li><a href="#how">How it works</a></li>
-        <li><a href="#types">Listings</a></li>
-        <li><a class="pill" href="#request">Request access</a></li>
+        <li><a href="/property-managers">Property managers</a></li>
+        <li><a href="/brokers">Brokers</a></li>
+        <li><a href="/homeowners">Homeowners</a></li>
+        <li><a href="/app/signin">Sign in</a></li>
       </ul>
+      <a class="btn sm" href="/#who">Get started</a>
+      <details class="menu">
+        <summary>Menu</summary>
+        <ul>
+          <li><a href="/property-managers">Property managers</a></li>
+          <li><a href="/brokers">Brokers</a></li>
+          <li><a href="/homeowners">Homeowners</a></li>
+          <li><a href="/app/signin">Sign in</a></li>
+        </ul>
+      </details>
     </nav>
   </div>
 </header>
 
 <main id="main">
-  <section class="hero grid-bg">
+  <section class="hero">
     <div class="wrap hero-grid">
       <div>
-        <p class="eyebrow">For listing agents and brokers</p>
-        <p class="small">From the makers of MakeTurn</p>
-        <h1>Turn a 10-minute walk-through scan into a printable listing brochure.</h1>
-        <p class="lede">The floor plan comes from the scan, with measured room sizes. The brochure builds itself around it, and you tell it how you want it.</p>
-        <div class="btn-row"><a class="btn" href="#request">Request access</a></div>
-        <p class="note">Scans on iPhone 12 Pro or newer Pro models and iPad Pro. Edit anywhere on the web.</p>
+        <p class="kicker">For brokers and listing agents</p>
+        <h1>Walk it once. Hand over a brochure.</h1>
+        <p class="lede">Scan a home or a commercial space with an iPhone Pro. Get a measured floor plan and a printable brochure. Say how you want it, and it's rebuilt.</p>
+        <div class="cta-row"><a class="btn" href="#request">Make my first brochure</a></div>
       </div>
-      <div>
-        <figure style="margin:0"><img id="demo" src="/brokers/demo.gif" alt="A walk-through scan becoming a listing brochure with a measured floor plan" onerror="this.parentNode.hidden = true; document.getElementById('demo-missing').hidden = false;"><figcaption>Preview</figcaption></figure>
-        <div id="demo-missing" class="card pad" hidden><p><strong>Demo coming soon.</strong></p><p class="small" style="margin:0">A short clip of a scan turning into a brochure will go here.</p></div>
+      <figure class="hero-demo"><img src="/brokers/demo.gif" width="720" height="540" alt="A walk-through scan becoming a listing brochure with a measured floor plan"><figcaption>Preview</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="pages-h">
+    <div class="wrap">
+      <p class="kicker">Sample pages</p>
+      <h2 id="pages-h">What you hand over.</h2>
+      <div class="pages">
+        <figure class="doc"><img src="/maketurn/img/brokers/residential-leave-behind-1.webp" width="850" height="1100" alt="Residential leave-behind brochure, page 1" loading="lazy"></figure>
+        <figure class="doc"><img src="/maketurn/img/brokers/residential-leave-behind-2.webp" width="850" height="1100" alt="Residential leave-behind brochure, page 2" loading="lazy"></figure>
+        <figure class="doc"><img src="/maketurn/img/brokers/commercial-flyer-1.webp" width="900" height="695" alt="Commercial lease flyer, page 1" loading="lazy"></figure>
+        <figure class="doc"><img src="/maketurn/img/brokers/commercial-flyer-3.webp" width="900" height="695" alt="Commercial lease flyer, page 3" loading="lazy"></figure>
+        <figure class="doc"><img src="/maketurn/img/brokers/hotel-flyer-1.webp" width="900" height="695" alt="Hotel flyer, page 1" loading="lazy"></figure>
       </div>
     </div>
   </section>
 
   <section id="how" aria-labelledby="how-h">
     <div class="wrap">
-      <h2 id="how-h">How it works</h2>
-      <div class="cards">
-        <article class="card"><div class="body"><span class="n" aria-hidden="true">1</span>
-          <h3>Scan with an iPhone Pro</h3>
-          <p>Walk the property once. The scan measures the rooms.</p></div></article>
-        <article class="card"><div class="body"><span class="n" aria-hidden="true">2</span>
-          <h3>The brochure builds itself</h3>
-          <p>You get a floor plan with measured room sizes, laid out on a printable brochure with your details on it.</p></div></article>
-        <article class="card"><div class="body"><span class="n" aria-hidden="true">3</span>
-          <h3>Say how you want it, or tap to edit</h3>
-          <p>Tell it what to change, in your own words, or edit the details by hand. Do it on your phone or on the web, then print or save a PDF.</p></div></article>
-      </div>
+      <p class="kicker">How it works</p>
+      <h2 id="how-h">From walk-through to brochure in four steps.</h2>
+      <ol class="steps" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+        <li><span class="num" aria-hidden="true">1</span><h3>Scan</h3><p>Walk the space once with an iPhone Pro.</p></li>
+        <li><span class="num" aria-hidden="true">2</span><h3>Floor plan with sizes</h3><p>Every room is measured and drawn on the plan.</p></li>
+        <li><span class="num" aria-hidden="true">3</span><h3>Say how</h3><p>Type what you want, like "Two-page lease flyer, hide the price". The brochure is rebuilt.</p></li>
+        <li><span class="num" aria-hidden="true">4</span><h3>Share PDF or link</h3><p>Print it, send the PDF, or share a link.</p></li>
+      </ol>
     </div>
   </section>
 
-  <section id="types" aria-labelledby="types-h">
-    <div class="wrap split top">
+  <section class="band" aria-labelledby="types-h">
+    <div class="wrap split">
       <div>
-        <h2 id="types-h">Residential and commercial</h2>
-        <p>Pick the layout that fits the listing: a leave-behind for a home, a flyer or a short offering memorandum for commercial space.</p>
+        <p class="kicker">Residential and commercial</p>
+        <h2 id="types-h">One tool for homes and commercial space.</h2>
       </div>
-      <ul class="tick">
+      <ul class="ticks">
         <li>For sale, for lease, or both.</li>
-        <li>Show the price, say it is on request, or leave it off.</li>
-        <li>Measured figures are marked as measured. Nothing is made up to fill a gap.</li>
+        <li>Price shown, on request, or hidden.</li>
+        <li>Hotels show keys.</li>
       </ul>
     </div>
   </section>
 
-  <section id="request" aria-labelledby="request-h">
-    <div class="wrap hero-grid">
+  <section aria-labelledby="locked-h">
+    <div class="wrap split">
       <div>
-        <h2 id="request-h">Request access</h2>
-        <p>Works on iPhone 12 Pro or newer Pro models and iPad Pro for scanning. Editing works anywhere on the web.</p>
+        <p class="kicker">Measurements are locked</p>
+        <h2 id="locked-h">AI edits the words, never the numbers.</h2>
       </div>
-      <div class="form-card">
+      <p>When you ask for a change, the wording is rewritten. Room sizes and areas come from the scan and stay exactly as measured.</p>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="edit-h">
+    <div class="wrap split">
+      <div>
+        <p class="kicker">Edit anywhere</p>
+        <h2 id="edit-h">Edit on the phone or at your desk.</h2>
+      </div>
+      <p>It is the same draft on the web. Start on site, finish at your desk.</p>
+    </div>
+  </section>
+
+  <section id="faq" aria-labelledby="faq-h">
+    <div class="wrap">
+      <p class="kicker">FAQ</p>
+      <h2 id="faq-h">Good to know.</h2>
+      <div class="faq">
+        <details><summary>Which phone do I need?</summary><p>An iPhone 12 Pro or newer Pro model, or an iPad Pro. Get the MakeTurn app to scan.</p></details>
+        <details><summary>Where do my photos go?</summary><p>Photos stay on your phone until you share.</p></details>
+        <details><summary>Can I use my own photos?</summary><p>Yes.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="request" class="band final" aria-labelledby="request-h">
+    <div class="wrap">
+      <h2 id="request-h">Make my first brochure.</h2>
+      <div class="form-card" style="max-width:520px;margin:32px auto 0;text-align:left">
         <form action="/pilot" method="post">
           <input type="hidden" name="source" value="brokers">
           <div aria-hidden="true" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden">
@@ -89,16 +144,22 @@
           <div class="field"><label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" required></div>
           <div class="field"><label for="name">Name</label><input id="name" name="name" type="text" autocomplete="name" required></div>
           <div class="field"><label for="company">Brokerage <span class="hint">(optional)</span></label><input id="company" name="company" type="text" autocomplete="organization"></div>
-          <button class="btn" type="submit">Request access</button>
+          <button class="btn" type="submit">Make my first brochure</button>
         </form>
       </div>
     </div>
   </section>
 </main>
-
 <footer class="site-footer">
   <div class="wrap">
-    <p>Forma is in early access. Sizes are measured by phone scan and are approximate; verify anything that matters before relying on it.</p>
+    <p>MakeTurn is in pilot. Sizes are measured by phone; contractors confirm on site.</p>
+    <ul>
+      <li><a href="/property-managers">Property managers</a></li>
+      <li><a href="/brokers">Brokers</a></li>
+      <li><a href="/homeowners">Homeowners</a></li>
+      <li><a href="/pilot.html">Pilot</a></li>
+      <li><a href="/app/signin">Sign in</a></li>
+    </ul>
   </div>
 </footer>
 </body>

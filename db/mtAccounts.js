@@ -40,6 +40,11 @@ const findOrCreateUser = async (id, email) => {
   return rows[0];
 };
 
+const userEmail = async (id) => {
+  const { rows } = await exec(null, 'SELECT email FROM mt_users WHERE id = $1 AND deleted_at IS NULL', [id]);
+  return rows[0] ? rows[0].email : null;
+};
+
 const activateInvites = (userId, email, now) => exec(null,
   `UPDATE mt_memberships SET user_id = $1, status = 'active', updated_at = $3
    WHERE email = $2 AND status = 'invited' AND deleted_at IS NULL`, [userId, email, now]);
@@ -101,6 +106,6 @@ const deleteUser = async (c, userId, email) => {
 
 module.exports = {
   companiesOf, deleteCompany, deleteLinks, deleteUser,
-  signinCount, createSignin, consumeToken, latestOpenSignin, addAttempt, consumeSignin, findOrCreateUser,
+  signinCount, createSignin, consumeToken, latestOpenSignin, addAttempt, consumeSignin, findOrCreateUser, userEmail,
   activateInvites, membershipsOf, createSession, sessionByHash, slideSession, revokeSession, createCompany,
 };

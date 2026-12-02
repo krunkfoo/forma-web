@@ -48,14 +48,20 @@ test('site is served only on maketurn.ai; other hosts keep today\'s behaviour', 
   assert.match(mt.text, /maketurn/i);
   const css = await request(app).get('/styles.css').set('Host', 'maketurn.ai');
   assert.equal(css.status, 200);
-  for (const f of ['/sample.html', '/sample.js', '/sample-data.js', '/privacy.html']) {
+  for (const f of ['/site.css', '/pilot.html', '/privacy.html', '/img/app-scope.webp', '/property-managers', '/property-managers.html', '/homeowners', '/homeowners.html', '/img/home-hub.webp']) {
     assert.equal((await request(app).get(f).set('Host', 'maketurn.ai')).status, 200, f);
+  }
+  for (const f of ['/contractors.html', '/sample.html', '/contractors', '/sample']) {
+    const r = await request(app).get(f).set('Host', 'maketurn.ai');
+    assert.equal(r.status, 301, f);
+    assert.equal(r.headers.location, '/', f);
   }
   const other = await request(app).get('/').set('Host', 'forma-web-edud.onrender.com');
   assert.equal(other.status, 200);
   assert.doesNotMatch(other.text, /maketurn/i);
-  const otherCss = await request(app).get('/styles.css').set('Host', 'forma-web-edud.onrender.com');
-  assert.equal(otherCss.status, 404);
+  for (const f of ['/styles.css', '/site.css']) {
+    assert.equal((await request(app).get(f).set('Host', 'forma-web-edud.onrender.com')).status, 404, f);
+  }
 });
 
 test('other maketurn hosts 301 to https://maketurn.ai with the same path', async () => {
@@ -141,7 +147,7 @@ test('/pilot/details updates the same row from the token, only that row, and exp
   assert.equal((await db.query("SELECT company FROM pilot_signups WHERE email='b@example.org'")).rows[0].company, null);
 });
 
-test('/pilot: step 1 shows the optional step 2 form with a skip; honeypot and contractor sign-ups get none', async () => {
+test('/pilot: step 1 shows the optional step 2 form with a skip; honeypot gets none', async () => {
   const ok = await request(app).post('/pilot').type('form').send({ email: 'cy@example.org', name: 'Cy C' });
   for (const name of ['company', 'turns_per_year', 'contractor_workflow', 'phone_model']) assert.match(ok.text, new RegExp(`name="${name}"`));
   assert.match(ok.text, /Skip for now/);
@@ -151,11 +157,9 @@ test('/pilot: step 1 shows the optional step 2 form with a skip; honeypot and co
   assert.equal(tokenIn(bot.text), undefined);
   assert.equal((await db.query("SELECT COUNT(*) AS n FROM pilot_signups WHERE email='bot2@example.org'")).rows[0].n, 0);
 
-  const contractor = await request(app).post('/pilot').type('form').send({ email: 'pat@example.org', name: 'Pat P', role: 'Painting', source: 'contractors' });
-  assert.equal(contractor.status, 200);
-  assert.equal(tokenIn(contractor.text), undefined);
-  assert.doesNotMatch(contractor.text, /business days/);
-  assert.equal((await db.query("SELECT role FROM pilot_signups WHERE email='pat@example.org'")).rows[0].role, 'Painting');
+  const odd = await request(app).post('/pilot').type('form').send({ email: 'pat@example.org', name: 'Pat P', source: 'contractors' });
+  assert.equal(odd.status, 200);
+  assert.equal((await db.query("SELECT source FROM pilot_signups WHERE email='pat@example.org'")).rows[0].source, 'pilot', 'a source outside pilot, brokers, homeowners is stored as pilot');
 });
 
 test('/pilot: broker sign-ups are stored by source, get a neutral thank-you and a "Broker signup" email subject', async () => {
@@ -172,8 +176,9 @@ test('/pilot: broker sign-ups are stored by source, get a neutral thank-you and 
     assert.equal((await db.query("SELECT source FROM pilot_signups WHERE email='bo@example.org'")).rows[0].source, 'brokers');
     assert.deepEqual(sent, ['Broker signup: Bo Broker']);
     sent.length = 0;
-    await request(app).post('/pilot').type('form').send({ email: 'pm@example.org', name: 'Pam M', source: 'pilot' });
+    await request(app).post('/pilot').type('form').send({ email: 'pm@example.org', name: 'Pam M', source: 'homeowners' });
     assert.deepEqual(sent, ['MakeTurn pilot sign-up: Pam M']);
+    assert.equal((await db.query("SELECT source FROM pilot_signups WHERE email='pm@example.org'")).rows[0].source, 'homeowners');
   } finally {
     global.fetch = realFetch; delete process.env.RESEND_API_KEY; delete process.env.NOTIFY_EMAIL;
   }
@@ -251,7 +256,7 @@ test('approval round trip', async () => {
   assert.equal(page.status, 200);
   assert.match(page.headers['cache-control'], /no-store/);
   assert.match(page.text, /\$3,200\.00/);
-  assert.match(page.text, /Request changes/);
+  assert.match(page.text, /Ask a question or request changes/);
   assert.match(page.text, /<img src="data:image\/jpeg;base64,\/9j\/4AAQ"/);
   assert.doesNotMatch(page.text, /<script>alert/);
 
