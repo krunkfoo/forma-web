@@ -9,6 +9,7 @@ const { stableId, lowerIds } = require('../lib/stableId');
 const authRoutes = require('./mtAuth');
 const email = require('../lib/email');
 const accounts = require('../db/mtAccounts');
+const mtBid = require('./mtBid');
 const { isOptionLine, isDecided, optionsProblem, spread, rangeText } = require('../lib/mtOptions');
 
 const router = express.Router();
@@ -365,7 +366,7 @@ router.get('/signin/:token', noStore, authRoutes.browserSignin, (req, res) => {
 
 router.get('/b/:token', noStore, wrap(async (req, res) => {
   const link = await pageLink('bid', req, res);
-  if (link) res.render('maketurn/bid', { p: link.payload, lines: bidLines(link.payload), list, error: null, form: {} });
+  if (link) res.render('maketurn/bid', { p: link.payload, lines: bidLines(link.payload), list, error: null, form: {}, token: req.params.token, ...(await mtBid.pageData(link)) });
 }));
 
 router.post('/b/:token', noStore, submitLimit, wrap(async (req, res) => {
@@ -414,7 +415,7 @@ router.post('/b/:token', noStore, submitLimit, wrap(async (req, res) => {
   else if (bad) error = 'Prices must be plain numbers, for example 450 or 450.50.';
   else if (unpriced.length) error = `Please price at least one option for ${unpriced.join(', ')}.`;
   else if (!Object.keys(prices).length && !Object.keys(optionPrices).length) error = 'Please enter a price for at least one line.';
-  if (error) return res.status(400).render('maketurn/bid', { p: link.payload, lines, list, error, form: b });
+  if (error) return res.status(400).render('maketurn/bid', { p: link.payload, lines, list, error, form: b, token: req.params.token, ...(await mtBid.pageData(link)) });
 
   const range = bidSpread(prices, optionPrices);
   const total = range.min / 100;  // computed here, never taken from the browser. With options it is the lowest total.
@@ -505,4 +506,7 @@ router.post('/a/:token', noStore, submitLimit, wrap(async (req, res) => {
   res.render('maketurn/approval-thanks', { approved: b.decision === 'approved' });
 }));
 
+router.use(require('./mtPortfolio'));
+
+router.use(mtBid.router);
 module.exports = router;

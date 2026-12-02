@@ -4,9 +4,11 @@
   const price = (o) => (o.price == null ? 'not quoted' : usd(cents(o.price)));
   const bids = list(p.bids);
   const images = list(p.images).filter((i) => i && typeof i.data_url === 'string' && jpeg.test(i.data_url));
-  const tiles = images.slice();
-  ['Before', 'After (preview)'].forEach((label, n) => { if (tiles.length <= n) tiles.push({ label }); });
+  const lineImage = (l, side) => images.find((i) => (i.ref || i.lineRef || i.line_ref) === l.ref && (String(i.kind || i.role || i.caption || '').toLowerCase().includes(side)));
   const optionLines = list(p.optionLines);
+  const standalone = images.filter((i) => !(i.ref || i.lineRef || i.line_ref));
+  const tiles = standalone.slice();
+  if (!images.length) ['Before', 'After (preview)'].forEach((label, n) => { if (tiles.length <= n) tiles.push({ label }); });
   const decided = optionLines.filter((l) => l.chosen != null);
   const open = optionLines.length > decided.length;
   const lineName = (l) => [l.room, l.work].filter(Boolean).join(' ');
@@ -44,18 +46,19 @@
 
   <% if (error) { %><p class="ap-err" role="alert"><%= error %></p><% } %>
 
-  <div class="ap-shots">
+  <% if (tiles.length) { %><div class="ap-shots">
     <% tiles.forEach((t, n) => { %>
       <% if (t.data_url) { %><figure class="ap-shot"><img src="<%= t.data_url %>" alt="<%= t.caption %>"><figcaption><%= t.caption %></figcaption></figure>
       <% } else { %><div class="ap-shot<%= n === 0 ? ' before' : '' %>"><span class="mono">[PHOTO]</span><b><%= t.label %></b></div><% } %>
     <% }) %>
-  </div>
+  </div><% } %>
 
   <% if (decided.length) { %>
   <section class="ap-card">
     <h2>Decided by your property manager</h2>
     <% decided.forEach((l) => { const o = l.options.find((x) => x.id === l.chosen); %>
     <div class="ap-row"><span><%= lineName(l) %> · <%= o.label %></span><span class="num"><%= o.price == null ? 'not quoted' : usd(cents(o.price)) %></span></div>
+    <% const before = lineImage(l, 'before'), after = lineImage(l, 'after'); if (before || after) { %><div class="ap-shots ap-line-shots" data-line-ref="<%= l.ref %>"><% [before, after].forEach((shot, n) => { %><figure class="ap-shot"><% if (shot) { %><img src="<%= shot.data_url %>" alt="<%= shot.caption || (n ? 'After preview' : 'Before photo') %>"><% } %><figcaption><%= n ? 'After preview' : 'Before' %></figcaption></figure><% }) %></div><% } %>
     <% }) %>
   </section>
   <% } %>
@@ -67,6 +70,7 @@
       <% optionLines.forEach((l, i) => { if (l.chosen != null) return; %>
       <fieldset class="ap-group">
         <legend><%= lineName(l) %></legend>
+        <% const before = lineImage(l, 'before'), after = lineImage(l, 'after'); if (before || after) { %><div class="ap-shots ap-line-shots" data-line-ref="<%= l.ref %>"><% [before, after].forEach((shot, n) => { %><figure class="ap-shot"><% if (shot) { %><img src="<%= shot.data_url %>" alt="<%= shot.caption || (n ? 'After preview' : 'Before photo') %>"><% } %><figcaption><%= n ? 'After preview' : 'Before' %></figcaption></figure><% }) %></div><% } %>
         <div class="ap-opts">
           <% l.options.forEach((o) => { %>
           <label class="ap-opt"><input type="radio" name="option_<%= i %>" value="<%= o.id %>" data-price="<%= o.price == null ? '' : o.price %>" <%= form['option_' + i] === o.id ? 'checked' : '' %>><span class="ap-ring" aria-hidden="true"></span><span class="lbl"><%= o.id %> · <%= o.label %></span><span class="num"><%= price(o) %></span></label>
@@ -134,7 +138,7 @@
         if (!picked.length) { all = false; return; }
         if (picked[0].dataset.price !== '') sum += Math.round(Number(picked[0].dataset.price) * 100);
       });
-      document.getElementById('total').textContent = fmt(all ? sum : base);
+      document.getElementById('total').textContent = fmt(sum);
       if (plus) plus.hidden = all;
       var go = document.getElementById('approve');
       go.disabled = !all;

@@ -1,0 +1,28 @@
+body { background:#F6F5F1; color:#17191C; font-family:Archivo,Arial,sans-serif; }
+.page { max-width:1080px; }
+.page h1,.page h2,.page h3 { color:#17191C; font-family:Archivo,Arial,sans-serif; }
+.page .eyebrow,.page .hint,.page .t th,.bid-mark-list { font-family:'IBM Plex Mono',monospace; }
+.page .eyebrow,.page a { color:#1F4FD8; }
+.page .t { border:1px solid #D9D7D0; border-radius:14px; }
+.page .t th { background:#ECEAE4; color:#4A4F57; }
+.page .btn { background:#1F4FD8; color:#fff; border-radius:12px; }
+.page .btn:hover { background:#163BA6; }
+.page .total { background:#FBF0E4; color:#9A4D0F; border-radius:12px; }
+.bid-section { margin:28px 0; padding:24px; background:#fff; border:1px solid #D9D7D0; border-radius:14px; }
+.bid-section h2 { font-size:22px; margin:0 0 16px; }
+.bid-section h3 { font-size:17px; }
+.bid-plan { position:relative; display:inline-block; max-width:100%; }
+.bid-plan img { display:block; width:auto; max-width:100%; max-height:560px; }
+.bid-mark { position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:#1F4FD8; border:2px solid #fff; color:#fff; font:500 13px 'IBM Plex Mono',monospace; box-shadow:0 1px 4px #17191c66; }
+.bid-mark-list { margin:12px 0 0; font-size:13px; }
+.bid-mark-list strong { color:#1F4FD8; }
+.bid-line-questions { padding:16px 0; border-top:1px solid #D9D7D0; }
+.bid-question { margin:12px 0; padding:12px; border-radius:10px; background:#F6F5F1; }
+.bid-question p { margin:0 0 6px; }
+.bid-small-form { display:grid; gap:12px; max-width:640px; }
+.bid-small-form label { display:grid; gap:5px; font-weight:600; }
+.bid-small-form input,.bid-small-form select,.bid-small-form textarea { width:100%; min-height:44px; border:1px solid #8A8F98; border-radius:10px; padding:9px 11px; background:#fff; color:#17191C; font:inherit; }
+.bid-small-form textarea { min-height:80px; }
+.bid-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.bid-small-form .btn { justify-self:start; }
+@media(max-width:600px){ .bid-section{padding:16px}.bid-fields{grid-template-columns:1fr} }

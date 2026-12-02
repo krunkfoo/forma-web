@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Owner portfolio · MakeTurn</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap"><link rel="stylesheet" href="/maketurn/approval.css"></head>
+<body class="ap"><main class="ap-page portfolio-page"><header class="ap-head"><div class="ap-brand">MakeTurn</div><div class="mono"><%= shared ? 'Owner summary' : 'Manager view' %></div></header>
+<h1><%= report ? report.ownerName : 'Owner portfolio' %></h1><p class="ap-sub"><%= report ? report.month : 'Choose an owner' %></p>
+<% if (!shared && owners && owners.length) { %><nav class="portfolio-owners" aria-label="Owners"><% owners.forEach((o) => { %><a class="portfolio-owner<%= report && report.ownerId === o.id ? ' current' : '' %>" href="/app/portfolio?ownerId=<%= o.id %>"><%= o.data.name %></a><% }) %></nav><% } %>
+<% if (report && !shared) { %><div class="portfolio-actions" data-company-id="<%= companyId %>" data-owner-id="<%= report.ownerId %>"><button class="ap-btn ap-primary" id="portfolio-link" type="button">Create owner link</button><button class="ap-btn ap-secondary" id="portfolio-send" type="button" <%= report.ownerEmail ? '' : 'disabled' %>>Email this month</button><p id="portfolio-result" role="status" aria-live="polite"></p></div><% } %>
+<% if (report) { %><section class="portfolio-units"><% if (!report.units.length) { %><p>No units yet.</p><% } %><% report.units.forEach((u) => { %><article class="ap-card portfolio-unit"><div class="mono"><%= u.property %></div><h2><%= u.unit %></h2><div class="portfolio-metrics"><div><span class="mono">This month</span><strong><%= money(u.monthCents) %></strong></div><div><span class="mono">Year to date</span><strong><%= money(u.yearCents) %></strong></div><div><span class="mono">Days vacant</span><strong><%= u.daysVacant == null ? '—' : u.daysVacant %></strong></div><div><span class="mono">Turns in progress</span><strong><%= u.turnsInProgress %></strong></div></div></article><% }) %></section><% } %>
+</main><% if (report && !shared) { %><script>
+(function () {
+  var actions = document.querySelector('.portfolio-actions');
+  var result = document.getElementById('portfolio-result');
+  var path = '/api/mt/portfolio/' + actions.dataset.ownerId;
+  function call(suffix, button) {
+    button.disabled = true;
+    result.textContent = 'Working…';
+    fetch(path + suffix, { method: 'POST', headers: { 'X-Company-Id': actions.dataset.companyId } })
+      .then(function (r) { return r.json().then(function (body) { if (!r.ok) throw new Error(body.error || 'Please try again.'); return body; }); })
+      .then(function (body) {
+        if (body.url) { result.textContent = ''; var a = document.createElement('a'); a.href = body.url; a.textContent = body.url; result.appendChild(a); }
+        else result.textContent = 'Email sent to ' + body.to + '.';
+      }).catch(function (e) { result.textContent = e.message; }).finally(function () { button.disabled = false; });
+  }
+  document.getElementById('portfolio-link').addEventListener('click', function () { call('/link', this); });
+  document.getElementById('portfolio-send').addEventListener('click', function () { call('/send', this); });
+})();
+</script><% } %></body></html>

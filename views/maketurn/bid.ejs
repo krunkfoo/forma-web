@@ -1,4 +1,8 @@
 <%- include('_head', { title: 'Price this job' }) %>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/maketurn/bid.css">
 <%
   const scope = p.scope || null;
   const notes = list(p.notes);
@@ -26,6 +30,19 @@
   <% } %>
 <% } %>
 
+<%
+  const plan = typeof p.planSvg === 'string' && p.planSvg.trim() ? 'data:image/svg+xml;base64,' + Buffer.from(p.planSvg).toString('base64') :
+    (typeof p.planPng === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(p.planPng) ? p.planPng : null);
+  const marks = list(p.marks).filter((m) => Number.isFinite(Number(m.x)) && Number.isFinite(Number(m.y)) && Number(m.x) >= 0 && Number(m.x) <= 100 && Number(m.y) >= 0 && Number(m.y) <= 100);
+%>
+<% if (plan) { %>
+<section class="bid-section" aria-labelledby="plan-title"><h2 id="plan-title">Plan and work marks</h2>
+  <div class="bid-plan"><img src="<%= plan %>" alt="Floor plan">
+    <% marks.forEach((m) => { %><span class="bid-mark" style="left:<%= Number(m.x) %>%;top:<%= Number(m.y) %>%" title="<%= m.label || '' %>"><%= m.n %></span><% }) %>
+  </div>
+  <% if (marks.length) { %><ol class="bid-mark-list"><% marks.forEach((m) => { %><li><strong><%= m.n %></strong> <%= m.label || '' %></li><% }) %></ol><% } %>
+</section>
+<% } %>
 <% if (hasOptions) { %><p class="notice" role="note">Some work isn't decided yet. Price each option; the manager chooses after pricing.</p><% } %>
 
 <% if (error) { %><p class="err" role="alert"><%= error %></p><% } %>
@@ -133,4 +150,37 @@
     update();
   })();
 </script>
+<section id="questions" class="bid-section" aria-labelledby="questions-title">
+  <h2 id="questions-title">Questions by line</h2>
+  <% lines.forEach((l) => { const asked = (questions || []).filter((q) => q.ref === l.ref); %>
+    <div class="bid-line-questions"><h3><%= l.ref %> · <%= l.work %></h3>
+      <% asked.forEach((q) => { %><div class="bid-question"><p><strong><%= q.name %> asked:</strong> <%= q.question %></p><p><strong>Manager:</strong> <%= q.answer || 'Waiting for an answer' %></p></div><% }) %>
+      <form method="post" action="/b/<%= encodeURIComponent(token) %>/questions" class="bid-small-form">
+        <input type="hidden" name="ref" value="<%= l.ref %>">
+        <label>Ask about <%= l.ref %><textarea name="question" maxlength="2000" required></textarea></label>
+        <div class="bid-fields"><label>Your name<input name="name" required maxlength="200"></label><label>Email<input name="email" type="email" required maxlength="200"></label></div>
+        <button type="submit" class="btn">Send question</button>
+      </form>
+    </div>
+  <% }) %>
+</section>
+<section id="visit" class="bid-section" aria-labelledby="visit-title"><h2 id="visit-title">Request a site visit</h2>
+  <p>Propose two or three times that work for you.</p>
+  <form method="post" action="/b/<%= encodeURIComponent(token) %>/visits" class="bid-small-form">
+    <div class="bid-fields"><label>Your name<input name="name" required maxlength="200"></label><label>Email<input name="email" type="email" required maxlength="200"></label></div>
+    <% [1,2,3].forEach((n) => { %><label>Time <%= n %><input name="times" maxlength="120" <%= n < 3 ? 'required' : '' %> placeholder="Day and time"></label><% }) %>
+    <button type="submit" class="btn">Request visit</button>
+  </form>
+</section>
+<% if (awardedEmail) { %>
+<section id="completion" class="bid-section" aria-labelledby="completion-title"><h2 id="completion-title">Mark done</h2>
+  <p>Add a done photo for each line. The manager will compare it with the original photos before marking paid.</p>
+  <form method="post" enctype="multipart/form-data" action="/b/<%= encodeURIComponent(token) %>/completion" class="bid-small-form">
+    <label>Scope line<select name="ref" required><% lines.forEach((l) => { %><option value="<%= l.ref %>"><%= l.ref %> · <%= l.work %></option><% }) %></select></label>
+    <label>Your bid email<input name="email" type="email" required maxlength="200"></label>
+    <label>Done photo (JPEG or PNG, up to 5 MB)<input name="photo" type="file" accept="image/jpeg,image/png" required></label>
+    <button type="submit" class="btn">Mark done</button>
+  </form>
+</section>
+<% } %>
 <%- include('_foot') %>

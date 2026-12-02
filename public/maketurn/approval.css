@@ -67,3 +67,22 @@ body.ap { margin: 0; background: var(--paper); color: var(--ink); font-family: '
 .ap-ask .ap-secondary { margin-top: 8px; }
 
 .ap-foot { margin-top: auto; padding-top: 32px; text-align: center; }
+
+.ap-line-shots { margin: 8px 0 10px; }
+.ap-line-shots .ap-shot { background: #fff; }
+.ap-line-shots .ap-shot:has(img) { min-height: 0; }
+.portfolio-page { max-width: 780px; }
+.portfolio-owners { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.portfolio-owner { padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; text-decoration: none; font-weight: 600; }
+.portfolio-owner.current { color: #fff; background: var(--blue); border-color: var(--blue); }
+.portfolio-units { display: grid; gap: 12px; margin-top: 18px; }
+.portfolio-unit { margin: 0; padding: 16px; }
+.portfolio-unit h2 { margin: 4px 0 12px; font-size: 20px; }
+.portfolio-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.portfolio-metrics > div { display: flex; flex-direction: column; gap: 4px; }
+.portfolio-metrics strong { font-family: 'IBM Plex Mono', monospace; font-size: 18px; color: var(--ochre); }
+@media (min-width: 650px) { .portfolio-units { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.portfolio-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.portfolio-actions .ap-btn { width: auto; min-width: 170px; padding: 0 16px; }
+.portfolio-actions p { width: 100%; margin: 0; overflow-wrap: anywhere; }
+.portfolio-actions button:disabled { opacity: .55; cursor: not-allowed; }

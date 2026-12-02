@@ -254,6 +254,18 @@ const linkCreator = async (linkId) => {
   return rows[0] ? rows[0].created_by : null;
 };
 
+const linkCreatorEmail = async (companyId, linkId) => {
+  const { rows } = await exec(null,
+    `SELECT u.email FROM mt_link_bindings b JOIN mt_users u ON u.id = b.created_by WHERE b.company_id = $1 AND b.link_id = $2`, [companyId, linkId]);
+  return rows[0] ? rows[0].email : null;
+};
+
+const awardedBidForLink = async (companyId, turnId, linkId) => {
+  const { rows } = await exec(null,
+    `SELECT id, data FROM mt_records WHERE company_id = $1 AND parent_id = $2 AND type = 'bid' AND deleted_at IS NULL`, [companyId, turnId]);
+  return rows.find((r) => r.data && r.data.linkId === linkId && r.data.chosen === true) || null;
+};
+
 const addBinding = (c, companyId, linkId, turnId, createdBy) => exec(c,
   `INSERT INTO mt_link_bindings (link_id, company_id, turn_id, created_by) VALUES ($1,$2,$3,$4)`, [linkId, companyId, turnId, createdBy || null]);
 
@@ -387,11 +399,32 @@ async function deleteCompany(c, companyId) {
   return rows.map((r) => r.link_id);
 }
 
+// Bid extras are keyed by company and bound link.
+const bidQuestions = async (companyId, linkId) => (await exec(null,
+  `SELECT id, ref, name, email, question, answer, answered_at, created_at FROM mt_bid_questions WHERE company_id = $1 AND link_id = $2 ORDER BY created_at, id`, [companyId, linkId])).rows;
+const addBidQuestion = (companyId, linkId, row) => exec(null,
+  `INSERT INTO mt_bid_questions (id, company_id, link_id, ref, name, email, question) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+  [row.id, companyId, linkId, row.ref, row.name, row.email, row.question]);
+const answerBidQuestion = async (companyId, linkId, id, answer, userId) => (await exec(null,
+  `UPDATE mt_bid_questions SET answer = $4, answered_at = $5, answered_by = $6 WHERE company_id = $1 AND link_id = $2 AND id = $3 RETURNING id, ref, answer, answered_at`,
+  [companyId, linkId, id, answer, new Date(), userId])).rows[0] || null;
+const addBidVisit = (companyId, linkId, row) => exec(null,
+  `INSERT INTO mt_bid_visits (id, company_id, link_id, name, email, times) VALUES ($1,$2,$3,$4,$5,$6)`,
+  [row.id, companyId, linkId, row.name, row.email, JSON.stringify(row.times)]);
+const addBidCompletion = (companyId, linkId, row) => exec(null,
+  `INSERT INTO mt_bid_completion (id, company_id, link_id, bid_id, ref, email, content_type, photo) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+  [row.id, companyId, linkId, row.bidId, row.ref, row.email, row.contentType, row.photo]);
+const bidCompletion = async (companyId, linkId) => (await exec(null,
+  `SELECT id, bid_id, ref, email, content_type, created_at FROM mt_bid_completion WHERE company_id = $1 AND link_id = $2 ORDER BY created_at, id`, [companyId, linkId])).rows;
+const bidCompletionPhoto = async (companyId, linkId, photoId) => (await exec(null,
+  `SELECT photo, content_type, bid_id FROM mt_bid_completion WHERE company_id = $1 AND link_id = $2 AND id = $3`, [companyId, linkId, photoId])).rows[0] || null;
+
 module.exports = {
   RECORD_TYPES: Object.keys(PARENT_TYPES),
   hasOtherMember, forgetUser, deleteCompany,
   envelope, getRecord: getRow, putRecord, listRecords, pull, applyRecords, bumpSeq,
   getMembership, listMembers, listPeople, getMemberByEmail, getMember, addMember, reviveMember, updateMember, countRegionals,
-  bindingFor, linkCreator, addBinding, bidLinksFor, bidResponsesFor, recordBidResponse, recordApprovalDecision,
+  bindingFor, linkCreator, linkCreatorEmail, awardedBidForLink, addBinding, bidLinksFor, bidResponsesFor, recordBidResponse, recordApprovalDecision,
+  bidQuestions, addBidQuestion, answerBidQuestion, addBidVisit, addBidCompletion, bidCompletion, bidCompletionPhoto,
   getFile, createFile, advanceFile, completeFile, resetFile, putPart, readParts, dropParts,
 };
