@@ -1,4 +1,4 @@
-// The MakeTurn home page (public/maketurn/index.html), the shared header/footer, and the site routes.
+// The film-led MakeTurn homepage, its local assets and live routes.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -7,66 +7,49 @@ const request = require('supertest');
 
 process.env.JWT_SECRET = 'x'.repeat(40);
 const app = require('../server');
-
 const dir = path.join(__dirname, '../public/maketurn');
-const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
-const text = (html) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
-const shell = read('_shell.html');
-const home = read('index.html');
+const home = () => fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
 
-test('home: headline, subhead, hero phones and one button to the persona cards', () => {
-  assert.match(home, /<h1>Scan any space\. Get it quoted, planned and shown\.<\/h1>/);
-  assert.match(home, /Walk a room or a yard with an iPhone Pro\. Then choose what to make: quotes, a redesign, a floor plan or a brochure\./);
-  assert.match(home, /<a class="btn" href="#who">Get started<\/a>/);
-  for (const f of ['img/home-landing.webp', 'img/home-hub.webp']) {
-    assert.match(home, new RegExp(`src="${f}" width="600" height="1304" alt="[^"]{20,}"`));
-    assert.ok(fs.statSync(path.join(dir, f)).size < 150 * 1024, `${f} is under 150 KB`);
+test('home: approved headline, sections, persona routes and app fallback', () => {
+  const html = home();
+  for (const bit of ['Walk it once.', 'Get it <span class="roller"', 'priced.', 'designed.', 'listed.', 'Real screens from the app.', 'Pick the job you have today.', 'Three steps, one walk-through.', 'Scan on an iPhone. Everyone else uses the browser.']) assert.ok(html.includes(bit), bit);
+  for (const href of ['/property-managers', '/brokers', '/homeowners', '/pilot.html', '/app/signin']) assert.ok(html.includes(`href="${href}"`), href);
+  assert.equal((html.match(/<details><summary>/g) || []).length, 4);
+  assert.match(html, /TODO: App Store URL from Raj/);
+  assert.ok((html.match(/href="\/pilot\.html\?source=homeowners"/g) || []).length >= 4);
+  assert.doesNotMatch(html, /Headline options for review|class="review"|privacy\.html|Scan any space\. Get it quoted/);
+});
+
+test('home: film hero, reduced motion, chapter cuts and deferred sound', () => {
+  const html = home();
+  const css = fs.readFileSync(path.join(dir, 'home.css'), 'utf8');
+  assert.match(html, /<video class="bg"[^>]+muted autoplay loop playsinline[^>]+aria-hidden="true"/);
+  assert.match(html, /\[0, 3\.74, 7\.18, 10\.62, 14\.375\]/);
+  assert.match(html, /id="pauseBtn"[^>]+aria-label="Pause background video"/);
+  assert.match(html, /id="filmFull" controls playsinline preload="none"/);
+  assert.match(html, /document\.getElementById\('watch'\)\.addEventListener\('click'/);
+  assert.match(html, /if \(!reduce\) \{\s*bg\.src/);
+  assert.match(css, /prefers-reduced-motion:reduce/);
+  assert.match(css, /header\.solid/);
+  assert.match(css, /:focus-visible/);
+  for (const file of ['bg-16x9.mp4', 'bg-9x16.mp4', 'bg-poster-16x9.jpg', 'bg-poster-9x16.jpg', 'film-16x9-sound.mp4', 'film-9x16-sound.mp4', 'scr-3d.jpg', 'scr-2d.jpg', 'scr-bids.jpg', 'scr-make.jpg', 'person-quote.jpg', 'person-brochure.jpg', 'person-scan.jpg', 'person-plan.jpg']) {
+    assert.ok(fs.statSync(path.join(dir, 'media', file)).size > 0, file);
+    assert.ok(html.includes(`media/${file}`), file);
   }
+  assert.ok(fs.existsSync(path.join(dir, 'logo', 'maketurn-icon-blue.svg')));
+  assert.equal(fs.existsSync(path.join(dir, 'media', 'hero-16x9.mp4')), false);
+  assert.equal(fs.existsSync(path.join(__dirname, '../design-inbox')), false);
 });
 
-test('home: who it is for, five outputs, three steps, three questions', () => {
-  assert.match(home, /<section id="who"/);
-  for (const href of ['/property-managers', '/brokers', '/homeowners']) assert.match(home, new RegExp(`<a class="card" href="${href}"`), href);
-  for (const bit of ['Turn units faster. One scope, comparable bids, owner sign-off.', 'Walk it once. Hand over a measured floor plan and a brochure.', 'See your room redone, then get it quoted.']) assert.ok(home.includes(bit), bit);
-  for (const bit of ['Paint quote', 'Flooring quote', 'Redesign', 'Floor plan', 'Brochure', 'Yard plan']) assert.ok(home.includes(`<h3>${bit}</h3>`), bit);
-  for (const bit of ['Scan', 'Choose what to make', 'Share or send']) assert.ok(home.includes(`<h3>${bit}</h3>`), bit);
-  assert.equal((home.match(/<details>/g) || []).length, 3);
-  for (const bit of ['iPhone 12 Pro or newer Pro, or an iPad Pro', 'Editing works on the web', 'Photos stay on your phone until you choose to share them', 'No. They get a link.']) assert.ok(home.includes(bit), bit);
-});
-
-test('the shared header and footer in _shell.html are the ones on every page, with no comments', () => {
-  assert.doesNotMatch(shell, /<!--/);
-  const i = shell.indexOf('<footer');
-  const head = shell.slice(0, i).trim(), foot = shell.slice(i).trim();
-  for (const f of ['index.html', 'property-managers.html', 'pilot.html']) {
-    const html = read(f);
-    assert.ok(html.includes(head), `${f} header`);
-    assert.ok(html.includes(foot), `${f} footer`);
-  }
-  for (const href of ['/property-managers', '/brokers', '/homeowners', '/app/signin', '/#who']) assert.ok(head.includes(`href="${href}"`), href);
-  assert.match(head, /<details class="menu">/);
-});
-
-test('mobile: nav collapses into the menu and nothing overflows sideways', () => {
-  const css = read('site.css');
-  assert.match(css, /@media \(max-width: 860px\)[\s\S]*\.nav \{ display: none; \}[\s\S]*\.menu \{ display: block; \}/);
-  assert.match(css, /\.menu \{ display: none;/);
-  assert.match(css, /img \{ display: block; max-width: 100%/);
-  assert.match(read('index.html'), /<meta name="viewport" content="width=device-width, initial-scale=1">/);
-});
-
-test('home copy uses no dashes as punctuation', () => {
-  assert.doesNotMatch(text(home), / [—–-] |[—–]/);
-});
-
-test('maketurn.ai serves the home and persona pages; retired pages still 301 to /', async () => {
+test('maketurn.ai serves home, personas and immutable local media', async () => {
   const get = (p) => request(app).get(p).set('Host', 'maketurn.ai');
-  assert.match((await get('/')).text, /Scan any space/);
-  const pm = await get('/property-managers');
-  assert.equal(pm.status, 200);
-  assert.match(pm.text, /One walkthrough\. One scope\. Bids you can compare\./);
-  assert.equal((await get('/property-managers.html')).status, 200);
-  assert.equal((await get('/pilot.html')).status, 200);
+  assert.match((await get('/')).text, /Walk it once/);
+  for (const p of ['/property-managers', '/brokers', '/homeowners', '/pilot.html', '/app/signin']) assert.equal((await get(p)).status, 200, p);
+  for (const p of ['/media/bg-16x9.mp4', '/maketurn/media/bg-16x9.mp4']) {
+    const r = await get(p);
+    assert.equal(r.status, 200, p);
+    assert.equal(r.headers['cache-control'], 'public, max-age=31536000, immutable', p);
+  }
   for (const p of ['/contractors', '/contractors.html', '/sample', '/sample.html']) {
     const r = await get(p);
     assert.equal(r.status, 301, p);

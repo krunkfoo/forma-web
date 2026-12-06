@@ -48,7 +48,7 @@ test('site is served only on maketurn.ai; other hosts keep today\'s behaviour', 
   assert.match(mt.text, /maketurn/i);
   const css = await request(app).get('/styles.css').set('Host', 'maketurn.ai');
   assert.equal(css.status, 200);
-  for (const f of ['/site.css', '/pilot.html', '/privacy.html', '/img/app-scope.webp', '/property-managers', '/property-managers.html', '/homeowners', '/homeowners.html', '/img/home-hub.webp']) {
+  for (const f of ['/site.css', '/pilot.html', '/privacy', '/support', '/terms', '/privacy.html', '/img/app-scope.webp', '/property-managers', '/property-managers.html', '/homeowners', '/homeowners.html', '/img/home-hub.webp']) {
     assert.equal((await request(app).get(f).set('Host', 'maketurn.ai')).status, 200, f);
   }
   for (const f of ['/contractors.html', '/sample.html', '/contractors', '/sample']) {

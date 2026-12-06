@@ -176,3 +176,8 @@ details p { margin: 0 0 22px; color: var(--muted); max-width: 40em; }
   .cta-row .btn { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Shared MakeTurn blue tokens for the film-led homepage. */
+body.home { --paper:#F6F5F1; --surface:#FFFFFF; --ink:#17191C; --ink2:#4A4F57; --line:#D9D7D0; --blue:#1F4FD8; --blue-hover:#163BA6; --blue-tint:#E8EEFC; --ochre:#9A4D0F; --ochre-tint:#FBF0E4; --chip:#ECEAE4; --on-blue:#FFFFFF; --shadow:0 1px 2px rgba(23,25,28,.08),0 12px 32px rgba(23,25,28,.12); --display:'Archivo','Helvetica Neue',Arial,sans-serif; --body:'Archivo','Helvetica Neue',Arial,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace; --max:1200px; }
+@media(prefers-color-scheme:dark){body.home:not([data-theme="light"]){--paper:#16181B;--surface:#1E2126;--ink:#F1F0EC;--ink2:#B4B8BF;--line:#33373E;--blue:#4C74F0;--blue-hover:#6E8EF5;--blue-tint:#1F2A4A;--ochre:#E39A5B;--ochre-tint:#3A2A1C;--chip:#2A2E34;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.45);color-scheme:dark}}
+body.home[data-theme="dark"]{--paper:#16181B;--surface:#1E2126;--ink:#F1F0EC;--ink2:#B4B8BF;--line:#33373E;--blue:#4C74F0;--blue-hover:#6E8EF5;--blue-tint:#1F2A4A;--ochre:#E39A5B;--ochre-tint:#3A2A1C;--chip:#2A2E34;--shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.45);color-scheme:dark}

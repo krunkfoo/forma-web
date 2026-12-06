@@ -19,10 +19,18 @@ app.use((req, res, next) => {
   if (!/^(www\.)?maketurn\.[a-z]+$/.test(host)) return next();
   if (host !== 'maketurn.ai') return res.redirect(301, 'https://maketurn.ai' + req.originalUrl);
   if (/^\/(contractors|sample)(\.html)?\/?$/.test(req.path)) return res.redirect(301, '/');  // retired pages
-  express.static(path.join(__dirname, 'public/maketurn'), { extensions: ['html'] })(req, res, next);  // /property-managers -> property-managers.html
+  express.static(path.join(__dirname, 'public/maketurn'), {
+    extensions: ['html'],
+    setHeaders: (res, filePath) => {
+      if (filePath.startsWith(path.join(__dirname, 'public/maketurn/media') + path.sep)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    },
+  })(req, res, next);  // /property-managers -> property-managers.html
 });
 
 app.get('/brokers', (req, res) => res.sendFile(path.join(__dirname, 'public/brokers.html')));  // before static: /brokers/demo.gif may exist as a folder
+app.use('/maketurn/media', express.static(path.join(__dirname, 'public/maketurn/media'), { maxAge: '1y', immutable: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use(express.urlencoded({ extended: true }));

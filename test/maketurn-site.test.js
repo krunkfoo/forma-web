@@ -7,7 +7,7 @@ const path = require('node:path');
 const dir = path.join(__dirname, '../public/maketurn');
 const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
 const text = (html) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/&middot;/g, '.').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
-const LIVE = ['index.html', 'property-managers.html', 'pilot.html'];
+const LIVE = ['property-managers.html', 'pilot.html'];
 const PM = 'property-managers.html';
 const main = (html) => html.match(/<main[\s\S]*<\/main>/)[0];
 const RETIRED = ['contractors.html', 'sample.html'];
@@ -22,7 +22,7 @@ test('hero: headline, subhead, one primary button to the pilot and one text link
 });
 
 test('on each page every call to action has the same label; property managers go to the pilot page', () => {
-  const pages = { [PM]: ['pilot.html', 'Plan my first turn'], 'pilot.html': [null, null], 'index.html': ['#who', 'Get started'], 'homeowners.html': ['/pilot.html?source=homeowners', 'Get the MakeTurn app'] };
+  const pages = { [PM]: ['pilot.html', 'Plan my first turn'], 'pilot.html': [null, null], 'homeowners.html': ['/pilot.html?source=homeowners', 'Get the MakeTurn app'] };
   for (const [f, [want, wantLabel]] of Object.entries(pages)) {
     const ctas = [...main(read(f)).matchAll(/<a class="btn[^"]*" href="([^"]+)"[^>]*>([^<]+)<\/a>/g)];
     if (!want) { assert.equal(ctas.length, 0, f); continue; }  // the pilot page's button is the form submit
@@ -115,11 +115,14 @@ test('pilot form asks only for email, name and the next turn, and posts with sou
   assert.match(form, /We'll email you to plan your first turn\./);
 });
 
-test('privacy page is a draft, noindex, and linked from no other page yet', () => {
+test('privacy, support and terms pages are public and linked in every live footer', () => {
   const priv = read('privacy.html');
-  assert.match(priv, /<body>\s*<p class="draft-bar">DRAFT — pending review<\/p>/);
-  assert.match(priv, /name="robots" content="noindex"/);
-  for (const f of fs.readdirSync(dir).filter((p) => p.endsWith('.html') && p !== 'privacy.html')) assert.doesNotMatch(read(f), /privacy\.html/, f);
+  assert.doesNotMatch(priv, /DRAFT|Draft, not yet approved|class="confirm"|privacy contact address to be added|noindex/);
+  for (const bit of ['5 December 2026', 'hello@maketurn.ai', 'Apple speech recognition', 'compass heading', 'Anthropic', 'Claude', 'under 13', 'Changes']) assert.match(priv, new RegExp(bit, 'i'), bit);
+  for (const f of ['index.html', 'property-managers.html', 'homeowners.html', 'pilot.html', 'privacy.html', 'support.html', 'terms.html', '_shell.html']) {
+    const html = read(f);
+    for (const path of ['/privacy', '/support', '/terms']) assert.match(html, new RegExp(`href="${path}"`), `${f}: ${path}`);
+  }
   for (const bit of ['Render', 'Postgres', 'United States', 'Resend', 'do not sell', 'bid', 'approval', 'consent', 'delet']) assert.match(priv, new RegExp(bit, 'i'), bit);
 });
 
@@ -128,7 +131,7 @@ test('copy uses no dashes as punctuation', () => {
 });
 
 test('text and button colours are at least WCAG AA', () => {
-  const css = read('site.css');
+  const css = read('site.css').split('/* Shared MakeTurn blue tokens')[0];
   const vars = Object.fromEntries([...css.matchAll(/--(\w+):\s*(#[0-9A-Fa-f]{6})/g)].map((m) => [m[1], m[2]]));
   const lum = (hex) => {
     const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));

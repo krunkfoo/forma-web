@@ -3,86 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>MakeTurn: privacy (draft)</title> <!-- NAME -->
+<title>Privacy | MakeTurn</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<p class="draft-bar">DRAFT — pending review</p>
 <a class="skip" href="#main">Skip to content</a>
-<header class="site-header">
-  <div class="wrap">
-    <a class="brand" href="index.html"><img class="mark" src="mark-dark.svg" alt="" width="34" height="24">maketurn</a> <!-- NAME -->
-  </div>
-</header>
+<header class="site-header"><div class="wrap"><a class="brand" href="/"><img class="mark" src="mark-dark.svg" alt="" width="34" height="24">maketurn</a></div></header>
+<main id="main"><section><div class="wrap prose">
+  <h1>Privacy</h1>
+  <p class="lede">This policy explains how MakeTurn handles information from its website, iOS app and manager web app. Effective 5 December 2026.</p>
 
-<main id="main">
-  <section>
-    <div class="wrap prose">
-      <p class="eyebrow">Draft, not yet approved</p>
-      <h1>Privacy</h1>
-      <p class="lede">This page explains what MakeTurn collects, where it is kept, who can see it and how to ask us to delete it. It describes how MakeTurn works in the pilot today. Draft written 30 November 2026.</p>
-      <p class="confirm">Notes in boxes like this one are for the reviewer. Remove them before this page is published.</p>
+  <h2>What we collect</h2>
+  <p><strong>Pilot sign-ups and accounts.</strong> We collect the name, email and answers you submit on our site. For an account, we keep your email, any name you provide, hashed sign-in codes and links, and session records such as device name and last use.</p>
+  <p><strong>Work you add.</strong> We store company members and roles, properties, owners' contact details, units, turns, room decisions, notes, checklists, vendors, settings, bid responses and owner approvals.</p>
+  <p><strong>iOS app.</strong> The app creates room scans and measurements. Scans can sync to your company's account. Photos of conditions or damage upload only after company photo consent; the app also asks before uploading photos for an approval link. If you use voice notes, Apple speech recognition processes them on your device. Location is used only for compass heading and is not used to track you. We do not use advertising or tracking technologies.</p>
+  <p><strong>Website and cookies.</strong> The public pages have no analytics or ad trackers. The manager web app uses sign-in and company selection cookies. We briefly count requests by IP address in memory to limit abuse. Our host may keep standard server logs.</p>
 
-      <h2>What we collect</h2>
-      <p><strong>Pilot sign-up form on this site.</strong> Your name, your work email and when your next turn is. After you send it, you can add more if you want: company, turns per year, how you work with contractors and your phone model. The contractor interest form collects name, company, trade and email. We also get an email with your answers so we can reply to you.</p>
-      <p><strong>Your account.</strong> Your email, and your name if you give it. When you sign in we send a link and a 6 digit code that expire after 15 minutes. We keep only a scrambled (hashed) copy of the code and link, not the originals. We also keep a record of each signed-in session, including the device name and when it was last used. A session lasts 180 days from the last time you use it.</p>
-      <p><strong>Your company's work.</strong> The team members you invite and their roles, properties, owners (name, email and phone as you enter them), units, turns, room decisions, damage pins and notes, checklist answers, vendors and your settings such as rates, markup, tax and approval limits.</p>
-      <p><strong>Scans and photos.</strong> The room scans made in the app and photos of damage and condition. Photos are uploaded as a copy no larger than 2048 pixels on the long side. The original stays on your phone. Uploads happen only after your company has given photo consent (see below).</p>
-      <p><strong>Bids.</strong> When a contractor answers a bid link we store their name, company, email, phone, the price for each line, any lines they excluded and their notes.</p>
-      <p><strong>Approvals.</strong> When an owner answers an approval link we store their name, their decision (approve or request changes) and any comment. An approval link can include up to six photos so the owner can see the condition. The app asks you before it uploads photos for an approval link.</p>
-      <p><strong>Website and cookies.</strong> The public pages on this site have no analytics, no ad trackers and no scripts from other companies. The manager web app sets two sign-in cookies, one for your session and one for the company you are viewing. Both are kept for up to 180 days. To limit abuse, we briefly count requests by IP address. This count is held in memory and is not saved to the database. Our host, Render, may keep standard server logs.</p>
-      <p class="confirm">To confirm: Render's log retention, and that no other cookies or logs are kept.</p>
+  <h2>AI processing</h2>
+  <p>With photo consent, MakeTurn sends selected photos through our server to Anthropic's Claude to identify visible fixtures and possible issues. The server does not save those analysis frames. We also send information you provide for a brochure to Claude to write and revise brochure text. Review AI results before using them.</p>
 
-      <h2>Where it is stored</h2>
-      <p>The records, scans and photos are stored in a Render Postgres database in the United States. Scans and photos are kept in the same database. The website and the app's server also run on Render.</p>
-      <p>The app works without an account. If you never sign in, your data stays on your phone, apart from any bid or approval link you choose to send. Those links store the page you send (property name, room names, sizes, notes, amounts and product text, plus photos for approval links) on our server. If you sign in, the app keeps your session token in the iPhone Keychain.</p>
+  <h2>Where information goes</h2>
+  <p>Company records, scans and uploaded photos are stored in a Render Postgres database in the United States. Render hosts our website and server. Resend sends sign-in codes, invitations and other service emails. Anthropic processes the AI requests described above. We do not sell your data.</p>
+  <p>You can use the app without signing in. Information that you do not sync remains on your device, except for a bid or approval link you choose to send. Those links store the information shown to recipients on our server.</p>
 
-      <h2>Who can see it</h2>
-      <p><strong>People in your company, by role.</strong></p>
-      <ul>
-        <li>Walkers scan and photograph units. They can sync the company's records to their phone and add scans, photos, turns, room decisions and damage pins.</li>
-        <li>Managers can do everything a walker can. They also handle bids, owner approvals and share links, and they can use the manager web app.</li>
-        <li>Regional managers are the company admins. They also manage company settings, team members and roles, and photo consent.</li>
-        <li>Owner viewers can read the properties assigned to them on the web. They cannot change anything.</li>
-      </ul>
-      <p>One company cannot see another company's data.</p>
-      <p><strong>People with a link.</strong> Bid and approval links do not ask people to sign in. Anyone who has the link can open the page, and anyone you forward it to can too. A bid link shows the scope and takes the contractor's answer. An approval link shows the scope, the photos and the total, and takes the owner's decision. The links are long and random, are kept out of search engines and expire after 45 days. A link can also be withdrawn so that it stops working. Ask us if you need one withdrawn.</p>
-      <p class="confirm">To confirm: the app has no button to withdraw a link yet, although the server supports it.</p>
-      <p><strong>MakeTurn.</strong> The people who run MakeTurn can reach the database to keep the service working and to help you.</p>
+  <h2>Who can see it</h2>
+  <p>People in your company can see information according to their role. MakeTurn staff may access it to operate the service and help you. Bid and approval links can be opened by anyone who has the link. Links expire after 45 days and can be withdrawn; email us if you need a link withdrawn.</p>
 
-      <h2>Sharing</h2>
-      <p>We do not sell your data and we do not use it for advertising. We use two services to run MakeTurn. Render hosts the website, the server and the database. Resend sends our email: sign-in codes and links, team invitations, owner approval emails and the sign-up notices we receive. We do not share your data with anyone else.</p>
+  <h2>Photo consent</h2>
+  <p>A regional manager gives company photo consent in Settings. Until then, photo uploads are blocked. Turning consent off stops new uploads. Ask us to remove photos already stored.</p>
 
-      <h2>Keeping and deleting your data</h2>
-      <p>Right now nothing is deleted automatically. Sign-ups, records, photos, scans, links and answers stay until they are deleted. When you delete something in the app, it is marked as deleted and hidden, but it stays in the database until we remove it. Your company settings include a number of days to keep photos. That number is saved, but it does not delete anything yet.</p>
-      <p><strong>To ask for deletion,</strong> email [privacy contact address to be added] from the email address on your account. Tell us what you want deleted: your pilot sign-up, your account, your company's data, or an answer you gave through a bid or approval link.</p>
-      <p><strong>What we delete when you ask.</strong></p>
-      <ul>
-        <li>Your pilot sign-up.</li>
-        <li>Your account, your sign-in and session records and your team memberships.</li>
-        <li>For a company: its records, its uploaded photos and scan files, its share links and the bid and approval answers stored with them.</li>
-      </ul>
-      <p>Render keeps database backups for a limited time, so deleted data can remain in a backup until it expires. Resend may keep a record of emails it has sent. We cannot delete that record.</p>
-      <p class="confirm">To confirm: the deletion timeframe, the backup period, and how we tell people it is done. Deletion is manual today.</p>
+  <h2>Keeping and deleting information</h2>
+  <p>Company photo retention settings do not currently delete photos automatically. Some deleted work is hidden but remains in the database until removal. You can request deletion of your sign-up, account or company data by emailing <a href="mailto:hello@maketurn.ai">hello@maketurn.ai</a> from your account email. Deletion requests are handled manually. Account deletion can also remove a company if you are its last active member; a company with other members remains for them. Deleted information may remain in backups until they expire, and email providers may keep their own records.</p>
 
-      <h2>Photo consent</h2>
-      <p>Photo consent is given once for the whole company, by a regional manager, in Settings on the manager web app. It confirms the company may photograph vacant units and store those photos in MakeTurn. We record who gave consent, when, and which version of this policy was in place.</p>
-      <p>Until consent is given, notes and decisions still sync, but photos and scans stay on the phones. The app says so. If consent is switched off, new photos stop uploading. To have photos already stored deleted, ask us as described above.</p>
-      <p class="confirm">To confirm: the consent text in Settings should match this page, and the policy version is saved as "draft" until this page is approved.</p>
+  <h2>Children</h2>
+  <p>MakeTurn is not directed at children under 13.</p>
 
-      <h2>Questions</h2>
-      <p>Write to [privacy contact address to be added].</p>
-    </div>
-  </section>
-</main>
+  <h2>Changes</h2>
+  <p>We may update this policy as the service changes. We will post the new version here with its effective date.</p>
 
-<footer class="site-footer">
-  <div class="wrap">
-    <p>MakeTurn is in pilot. This is a draft and is not yet in force.</p> <!-- NAME -->
-  </div>
-</footer>
+  <h2>Contact</h2>
+  <p>For privacy questions or deletion requests, email <a href="mailto:hello@maketurn.ai">hello@maketurn.ai</a>.</p>
+</div></section></main>
+<footer class="site-footer"><div class="wrap"><p>MakeTurn is in pilot. Verify measurements before ordering or building.</p><ul><li><a href="/privacy">Privacy</a></li><li><a href="/support">Support</a></li><li><a href="/terms">Terms</a></li></ul></div></footer>
 </body>
 </html>
