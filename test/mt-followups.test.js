@@ -304,8 +304,9 @@ test('the board shows a Stuck badge and a "Stuck only" filter', async () => {
 // ── 8. File size cap ────────────────────────────────────────
 test('a declared file size over 25 MB gets a clear 413 and nothing is stored', async () => {
   const team = await t.makeTeam('cap');
-  await push(team.regional, team.companyId, [await t.base(team.companyId, rec('settings', stableId('settings', 'company', team.companyId), null,
-    { scope: 'company', scopeId: team.companyId, values: { photos: { consent: { policyVersion: 'draft', acceptedAt: t.at(1), acceptedBy: team.regional.user.id } } } }, 5))]);
+  const consent = await push(team.regional, team.companyId, [await t.base(team.companyId, rec('settings', stableId('settings', 'company', team.companyId), null,
+    { scope: 'company', scopeId: team.companyId, values: { photos: { consent: { policyVersion: 'draft', acceptedAt: t.at(1), acceptedBy: team.regional.user.id } } } }, 0, { updatedAt: new Date(Date.now() + 1000).toISOString() }))]);
+  assert.equal(consent.body.results[0].status, 'applied');
   const id = uuid(), hash = 'a'.repeat(64);
   const put = (size) => request(app).put(`/api/mt/files/${id}?kind=photo&size=${size}&sha256=${hash}&offset=0`)
     .set(auth(team.walker.session, team.companyId)).set('Content-Type', 'application/octet-stream').send(Buffer.from('abc'));

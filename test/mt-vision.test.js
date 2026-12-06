@@ -83,3 +83,20 @@ test('rejects invalid frames and limits before calling the model', async () => {
   ]) assert.ok([400, 413].includes((await post(app, team.walker, team.companyId, bad)).status));
   assert.equal(calls, 0);
 });
+
+test('returns only photo-linked condition findings with valid crops', async () => {
+  const team = await t.makeTeam('vision-findings');
+  await consent(team);
+  const payload = body(t.uuid(), t.uuid(), t.uuid());
+  const app = harness({ messages: { create: async () => ({ content: [{ type: 'text', text: JSON.stringify({
+    fixtures: [], materials: {}, conditionNotes: [], findings: [
+      { note: 'Scuffed paint', frameId: payload.frames[0].id, box: { x: 0.1, y: 0.2, w: 0.3, h: 0.4 }, confidence: 0.8 },
+      { note: 'Guess', frameId: t.uuid(), box: { x: 0, y: 0, w: 1, h: 1 }, confidence: 0.9 },
+    ],
+  }) }] }) } });
+  const res = await post(app, team.walker, team.companyId, payload);
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.rooms[0].findings, [
+    { note: 'Scuffed paint', frameId: payload.frames[0].id, box: { x: 0.1, y: 0.2, w: 0.3, h: 0.4 }, confidence: 0.8 },
+  ]);
+});

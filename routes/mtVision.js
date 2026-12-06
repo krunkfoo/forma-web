@@ -16,8 +16,8 @@ const confidence = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0.
 const coordinate = (x) => typeof x === 'number' && Number.isFinite(x);
 
 const PROMPT = `Inspect only the supplied JPEG frames for this room. Return strict JSON with exactly these fields:
-{"fixtures":[{"type":"outlet|lightSwitch|smokeDetector|co2Detector|light|vent|thermostat|doorbell|sprinkler|panel","frameId":"the supplied frame ID","box":{"x":0,"y":0,"w":0,"h":0},"confidence":0}],"materials":{"floor":null,"walls":null,"ceiling":null,"counters":null,"trim":null},"conditionNotes":[]}
-For each visible material, replace null with {"name":"specific visible material or finish","confidence":0}. Box coordinates and dimensions are normalized 0 to 1. Include only observations visible in the frames. Do not infer hidden fixtures or materials. Use null for unknown materials. Include brief condition notes only for clearly visible conditions. No markdown or commentary.`;
+{"fixtures":[{"type":"outlet|lightSwitch|smokeDetector|co2Detector|light|vent|thermostat|doorbell|sprinkler|panel","frameId":"the supplied frame ID","box":{"x":0,"y":0,"w":0,"h":0},"confidence":0}],"materials":{"floor":null,"walls":null,"ceiling":null,"counters":null,"trim":null},"conditionNotes":[],"findings":[{"note":"short visible issue","frameId":"the supplied frame ID","box":{"x":0,"y":0,"w":0,"h":0},"confidence":0}]}
+For each visible material, replace null with {"name":"specific visible material or finish","confidence":0}. Box coordinates and dimensions are normalized 0 to 1. Include only observations visible in the frames. Do not infer hidden fixtures or materials. Use null for unknown materials. Put clearly visible damage or defects in findings with a tight photo box and a cautious note. Do not diagnose hidden problems. No markdown or commentary.`;
 
 function parseResult(response, frameIds) {
   const text = (response.content || []).filter((x) => x.type === 'text').map((x) => x.text).join('');
@@ -37,7 +37,14 @@ function parseResult(response, frameIds) {
   }
   const conditionNotes = (Array.isArray(raw.conditionNotes) ? raw.conditionNotes : [])
     .filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim());
-  return { fixtures, materials, conditionNotes };
+  const findings = (Array.isArray(raw.findings) ? raw.findings : []).filter((f) => {
+    const b = f && f.box;
+    return typeof f?.note === 'string' && f.note.trim() && f.note.length <= 160
+      && frameIds.has(f.frameId) && confidence(f.confidence) && obj(b)
+      && ['x', 'y', 'w', 'h'].every((k) => coordinate(b[k]) && b[k] >= 0 && b[k] <= 1)
+      && b.w > 0 && b.h > 0 && b.x + b.w <= 1 && b.y + b.h <= 1;
+  }).map((f) => ({ note: f.note.trim(), frameId: f.frameId, box: f.box, confidence: f.confidence }));
+  return { fixtures, materials, conditionNotes, ...(findings.length ? { findings } : {}) };
 }
 
 function createRouter(client) {
