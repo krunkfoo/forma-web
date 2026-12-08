@@ -1,0 +1,22 @@
+{
+  "sonoma": {
+    "source": "Sonoma County One Stop Parcels",
+    "parcelUrl": "https://socogis.sonomacounty.ca.gov/map/rest/services/OneStopMapPublic/One_Stop_Parcels/FeatureServer/0",
+    "parcelFields": "APN,SitusAddress,SitusCityState,Jurisdiction,Description,YearBuilt,FireAgency,PRMDLandUse,PRMDZoning,ZoneNumber,Shape__Area",
+    "lotUrl": "https://socogis.sonomacounty.ca.gov/map/rest/services/CRAPublic/ParcelsPublic/FeatureServer/0",
+    "lotFields": "APN,LandSizeAcres",
+    "bounds": [-123.56, 38.07, -122.32, 38.87]
+  },
+  "sanFrancisco": {
+    "source": "City and County of San Francisco DataSF",
+    "parcelUrl": "https://data.sf.gov/resource/acdm-wktn.json",
+    "zoningUrl": "https://data.sf.gov/resource/3i4a-hu95.json",
+    "assessorUrl": "https://data.sf.gov/resource/wv5m-vpq2.json",
+    "bounds": [-122.52, 37.69, -122.35, 37.84]
+  },
+  "roof": {
+    "source": "USDA NAIP aerial via USGS The National Map",
+    "url": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer",
+    "license": "Public domain"
+  }
+}

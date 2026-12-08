@@ -510,3 +510,4 @@ router.use(require('./mtPortfolio'));
 
 router.use(mtBid.router);
 module.exports = router;
+module.exports.requireAppKey = requireAppKey;

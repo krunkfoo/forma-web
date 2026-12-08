@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#F6F5F1">
-  <title>MakeTurn — Walk it once. Get it priced.</title>
-  <meta name="description" content="Walk a unit with your iPhone. MakeTurn turns one scan into a scope, floor plan and listing brochure.">
+  <title>MakeTurn — Walk the unit with your iPhone. Send contractors the scope.</title>
+  <meta name="description" content="Walk the unit with your iPhone. MakeTurn measures every room and builds a scope of work contractors can price, plus a floor plan and brochure.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -44,14 +44,15 @@
     <div class="wrap hero-in">
       <div class="copy">
         <p class="label">iPhone or iPad Pro · LiDAR · Free</p>
-        <h1 id="headline" style="margin-top:16px">Walk it once.<br>Finish on your <span class="roller" aria-live="off"><span id="roll">phone.</span></span></h1>
-        <p class="lede" id="lede">Walk a unit with your iPhone. MakeTurn measures every room as you go. Then, on the same phone, turn that scan into a scope contractors can bid on, a floor plan with sizes, or a listing brochure.</p>
+        <h1 id="headline" style="margin-top:16px">Walk the unit with your iPhone.<br>Send contractors the scope.</h1>
+        <p class="lede" id="lede">MakeTurn measures every room as you walk and builds a scope of work contractors can price. The same walk gives you a floor plan and brochure.</p>
         <div class="ctas">
           <!-- TODO: App Store URL from Raj -->
-          <a class="btn btn-primary" href="/pilot.html?source=homeowners">Get the app</a>
+          <a class="btn btn-primary" href="/pilot.html?source=homeowners">Get MakeTurn free</a>
           <button class="btn btn-glass" type="button" id="watch"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Watch the film · 0:19</button>
         </div>
-        <p class="fine">Contractors bid and owners approve from a link. No app, no login.</p>
+        <p class="fine">Free on the App Store. Needs an iPhone Pro or iPad Pro.</p>
+        <p class="fine"><a href="/property-managers">Property managers</a> · <a href="/brokers">Brokers</a> · <a href="/homeowners">Homeowners</a></p>
       </div>
       <div class="chapters">
         <ol id="chap" aria-hidden="true">
@@ -256,7 +257,7 @@
 
   if (false) { // headline is static now: "Finish on your phone."
     const words = ['priced.', 'designed.', 'listed.'];
-    const rolling = document.getElementById('roll');
+    const rolling = document.getElementById('roll') || document.createElement('span');
     let index = 0;
     setInterval(() => {
       rolling.style.transform = 'translateY(-110%)';

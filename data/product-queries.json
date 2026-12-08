@@ -1,0 +1,19 @@
+{
+  "categories": {
+    "sofa": "sofa",
+    "chair": "accent chair",
+    "coffee-table": "coffee table",
+    "dining-table": "dining table",
+    "bed": "bed frame",
+    "dresser": "dresser",
+    "rug": "area rug"
+  },
+  "styles": {
+    "scandinavian": "scandinavian minimalist",
+    "mid-century": "mid century modern",
+    "modern": "modern",
+    "industrial": "industrial",
+    "traditional": "traditional",
+    "bohemian": "bohemian"
+  }
+}

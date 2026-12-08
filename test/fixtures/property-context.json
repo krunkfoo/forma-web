@@ -1,0 +1,63 @@
+{
+  "elevation": {
+    "value": 112.4,
+    "units": "Feet",
+    "_fixtureStatus": "shape from docs, verify live"
+  },
+  "tnm": {
+    "items": [
+      {
+        "title": "Digital Elevation Model (DEM) 1 meter - Bay Area 2024",
+        "publicationDate": "2024-08-01",
+        "downloadURL": "https://example.test/dem"
+      },
+      {
+        "title": "Lidar Point Cloud (LPC) - Bay Area 2023",
+        "publicationDate": "2023-06-01"
+      }
+    ],
+    "_fixtureStatus": "shape from docs, verify live"
+  },
+  "fema": {
+    "features": [
+      {
+        "attributes": {
+          "FLD_ZONE": "AE",
+          "SFHA_TF": "T"
+        }
+      }
+    ],
+    "_fixtureStatus": "shape from docs, verify live"
+  },
+  "fire": {
+    "features": [
+      {
+        "attributes": {
+          "FHSZ": "High"
+        }
+      }
+    ],
+    "_fixtureStatus": "shape from docs, verify live"
+  },
+  "soils": {
+    "Table": [
+      [
+        "Example loam",
+        "Well drained",
+        "B"
+      ]
+    ],
+    "_fixtureStatus": "shape from docs, verify live"
+  },
+  "buildings": {
+    "features": [
+      {
+        "id": "a"
+      },
+      {
+        "id": "b"
+      }
+    ],
+    "_fixtureStatus": "shape from docs, verify live"
+  }
+}

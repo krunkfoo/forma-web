@@ -1,0 +1,8 @@
+{
+  "usgs_elevation": { "label": "Elevation and nearby terrain", "source": "USGS Elevation Point Query Service", "sourceUrl": "https://epqs.nationalmap.gov/v1/json", "license": "Public domain" },
+  "usgs_lidar_coverage": { "label": "Lidar and 1 m DEM coverage", "source": "USGS The National Map Access API", "sourceUrl": "https://tnmaccess.nationalmap.gov/api/v1/products", "license": "Public domain" },
+  "fema_flood_zone": { "label": "FEMA flood hazard zone", "source": "FEMA National Flood Hazard Layer", "sourceUrl": "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28", "license": "Public domain" },
+  "cal_fire_fhsz": { "label": "California fire hazard severity zone", "source": "CAL FIRE Fire Hazard Severity Zones", "sourceUrl": "https://services.gis.ca.gov/arcgis/rest/services/Environment/Fire_Hazard_Severity_Zones/MapServer/0", "license": "Public domain" },
+  "usda_soils": { "label": "Soil context", "source": "USDA NRCS Soil Data Access", "sourceUrl": "https://sdmdataaccess.sc.egov.usda.gov/Tabular/post.rest", "license": "Public domain" },
+  "building_footprints": { "label": "Nearby building footprints", "source": "Overture Maps buildings", "sourceUrl": "https://docs.overturemaps.org/guides/buildings/", "license": "CDLA-Permissive-2.0 (attribution)" }
+}
