@@ -12,7 +12,7 @@ const home = () => fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
 
 test('home: approved headline, sections, persona routes and app fallback', () => {
   const html = home();
-  for (const bit of ['An iPhone app that measures a property', 'and plans the work on it.', 'No tape measure. No laptop.', 'Walk. It measures.', 'The plan is drawn for you', 'Bids side by side', 'Pick what to make', 'Pick the job you have today.', 'Walk, tap, send.', 'You scan on the phone. Everyone else gets a link.']) assert.ok(html.includes(bit), bit);
+  for (const bit of ['MakeTurn measures a property', 'and plans the work on it.', 'No tape measure. No laptop.', 'Walk. It measures.', 'The plan is drawn for you', 'Bids side by side', 'Pick what to make', 'Pick the job you have today.', 'Walk, tap, send.', 'You scan on the phone. Everyone else gets a link.']) assert.ok(html.includes(bit), bit);
   for (const href of ['/property-managers', '/brokers', '/homeowners', '/pilot.html', '/app/signin']) assert.ok(html.includes(`href="${href}"`), href);
   assert.equal((html.match(/<details><summary>/g) || []).length, 4);
   assert.match(html, /TODO: App Store URL from Raj/);
@@ -43,7 +43,7 @@ test('home: film hero, reduced motion, chapter cuts and deferred sound', () => {
 
 test('maketurn.ai serves home, personas and immutable local media', async () => {
   const get = (p) => request(app).get(p).set('Host', 'maketurn.ai');
-  assert.match((await get('/')).text, /An iPhone app that measures a property<br>and plans the work on it\./);
+  assert.match((await get('/')).text, /MakeTurn measures a property<br>and plans the work on it\./);
   for (const p of ['/property-managers', '/brokers', '/homeowners', '/pilot.html', '/app/signin']) assert.equal((await get(p)).status, 200, p);
   for (const p of ['/media/bg-16x9.mp4', '/maketurn/media/bg-16x9.mp4']) {
     const r = await get(p);
