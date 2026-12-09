@@ -66,7 +66,7 @@ router.post('/register', registerLimiter, async (req, res) => {
     if (err.code === '23505') {
       return res.render('auth/register', { error: 'Email already in use.' });
     }
-    console.error(err);
+    console.error('Request failed');
     res.render('auth/register', { error: 'Something went wrong. Please try again.' });
   }
 });
@@ -96,7 +96,7 @@ router.post('/login', loginLimiter, async (req, res) => {
     res.cookie('token', signToken(user), { httpOnly: true, maxAge: 7 * 86400000 });
     res.redirect('/dashboard');
   } catch (err) {
-    console.error(err);
+    console.error('Request failed');
     res.render('auth/login', { error: 'Something went wrong.' });
   }
 });
@@ -136,7 +136,6 @@ router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
     );
     const baseUrl = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
     const resetLink = `${baseUrl}/reset-password/${token}`;
-    console.log(`[Password Reset] ${email} → ${resetLink}`);
     if (process.env.RESEND_API_KEY) {
       try {
         await fetch('https://api.resend.com/emails', {
@@ -156,7 +155,7 @@ router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
           }),
         });
       } catch (emailErr) {
-        console.error('[Password Reset] Resend error:', emailErr);
+        console.error('[Password Reset] Resend error');
         // Don't fail the request if email sending fails
       }
       res.render('auth/forgot', { error: null, sent: true, resetLink: null });
@@ -165,7 +164,7 @@ router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
       res.render('auth/forgot', { error: null, sent: true, resetLink });
     }
   } catch (err) {
-    console.error(err);
+    console.error('Request failed');
     res.render('auth/forgot', { error: 'Something went wrong. Please try again.', sent: false, resetLink: null });
   }
 });
@@ -183,7 +182,7 @@ router.get('/reset-password/:token', async (req, res) => {
     }
     res.render('auth/reset', { error: null, token, success: false });
   } catch (err) {
-    console.error(err);
+    console.error('Request failed');
     res.render('auth/reset', { error: 'Something went wrong.', token: null, success: false });
   }
 });
@@ -212,7 +211,7 @@ router.post('/reset-password/:token', async (req, res) => {
     await db.query('UPDATE password_resets SET used=TRUE WHERE id=$1', [reset.id]);
     res.render('auth/reset', { error: null, token: null, success: true });
   } catch (err) {
-    console.error(err);
+    console.error('Request failed');
     res.render('auth/reset', { error: 'Something went wrong.', token, success: false });
   }
 });
@@ -238,7 +237,7 @@ router.post('/api/auth/login', loginLimiter, async (req, res) => {
       user: { id: user.id, name: user.name, email: user.email, role: user.role },
     });
   } catch (err) {
-    console.error('[API /login]', err);
+    console.error('[API /login]');
     return res.status(500).json({ error: 'Something went wrong' });
   }
 });
@@ -268,7 +267,7 @@ router.post('/api/auth/register', registerLimiter, async (req, res) => {
     if (err.code === '23505') {
       return res.status(409).json({ error: 'Email already in use' });
     }
-    console.error('[API /register]', err);
+    console.error('[API /register]');
     return res.status(500).json({ error: 'Something went wrong' });
   }
 });
@@ -321,7 +320,7 @@ router.get('/auth/google/callback', async (req, res) => {
     });
     const tokens = await tokenRes.json();
     if (!tokens.access_token) {
-      console.error('[Google OAuth] token exchange failed', tokens);
+      console.error('[Google OAuth] token exchange failed');
       const detail = encodeURIComponent(tokens.error_description || tokens.error || 'token_exchange_failed');
       return res.redirect(`/login?error=google_failed&detail=${detail}`);
     }
@@ -367,7 +366,7 @@ router.get('/auth/google/callback', async (req, res) => {
     res.cookie('token', signToken(user), { httpOnly: true, maxAge: 7 * 86400000 });
     res.redirect('/dashboard');
   } catch (err) {
-    console.error('[Google OAuth]', err.message, err.code);
+    console.error('[Google OAuth]');
     const detail = encodeURIComponent(err.message || 'unknown');
     res.redirect(`/login?error=google_failed&detail=${detail}`);
   }
@@ -427,7 +426,7 @@ router.get('/api/auth/google/ios-callback', async (req, res) => {
     });
     const tokens = await tokenRes.json();
     if (!tokens.access_token) {
-      console.error('[Google iOS OAuth] token exchange failed', tokens);
+      console.error('[Google iOS OAuth] token exchange failed');
       return res.redirect(`${IOS_CALLBACK_SCHEME}://auth/callback?error=token_failed`);
     }
 
@@ -469,7 +468,7 @@ router.get('/api/auth/google/ios-callback', async (req, res) => {
     // Redirect back to the iOS app with the JWT; ASWebAuthenticationSession intercepts this
     res.redirect(`${IOS_CALLBACK_SCHEME}://auth/callback?token=${encodeURIComponent(jwt)}`);
   } catch (err) {
-    console.error('[Google iOS OAuth]', err);
+    console.error('[Google iOS OAuth]');
     res.redirect(`${IOS_CALLBACK_SCHEME}://auth/callback?error=server_error`);
   }
 });

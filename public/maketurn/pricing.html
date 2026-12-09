@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MakeTurn pricing: free for your home, paid for business</title>
+<meta name="description" content="MakeTurn is free for your home. Teams, big portfolios, vendor sends and branding are on the business plan. Monthly. Cancel anytime.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="site.css">
+<style>
+.plans { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin: 40px 0 0; align-items: stretch; }
+.plan { padding: 32px; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
+.plan.biz { border-color: var(--green); }
+.plan h2 { margin-top: 0; }
+.plan .price { margin: 0 0 24px; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+.plan .pilot-list { margin-top: 0; font-size: 1.05rem; }
+.plan-note { margin: 28px 0 0; font-weight: 600; }
+@media (max-width: 860px) { .plans { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="MakeTurn home"><img src="/maketurn/mark-dark.svg" alt="" width="34" height="24">maketurn</a>
+    <nav class="main-nav" aria-label="Main">
+      <ul class="nav">
+        <li><a href="/property-managers">Property managers</a></li>
+        <li><a href="/brokers">Brokers</a></li>
+        <li><a href="/homeowners">Homeowners</a></li>
+        <li><a href="/app/signin">Sign in</a></li>
+      </ul>
+      <a class="btn sm" href="/#who">Get started</a>
+      <details class="menu">
+        <summary>Menu</summary>
+        <ul>
+          <li><a href="/property-managers">Property managers</a></li>
+          <li><a href="/brokers">Brokers</a></li>
+          <li><a href="/homeowners">Homeowners</a></li>
+          <li><a href="/app/signin">Sign in</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section aria-labelledby="pricing-h">
+    <div class="wrap">
+      <p class="kicker">Pricing</p>
+      <h1 id="pricing-h">Free for your home. Paid for business.</h1>
+      <p class="lede">What you pay depends on what you use. Use MakeTurn for your own space and it stays free. Use it to run a team or a portfolio and it is a business plan.</p>
+
+      <div class="plans">
+        <div class="plan">
+          <h2>Free for your home</h2>
+          <p class="price">Free</p>
+          <ul class="pilot-list">
+            <li>Scan a space. Get a floor plan and a 3D model.</li>
+            <li>Redesign with real products from real stores.</li>
+            <li>A work list or brochure for your own space.</li>
+            <li>Share as a PDF.</li>
+            <li>About this property.</li>
+          </ul>
+        </div>
+        <div class="plan biz">
+          <h2>MakeTurn for business</h2>
+          <p class="price">[price] / month</p>
+          <ul class="pilot-list">
+            <li>Teams and shared properties.</li>
+            <li>More than [N] properties or units, plus unit history.</li>
+            <li>Versioned vendor sends, with CSV and JSON exports.</li>
+            <li>Branded brochures.</li>
+            <li>Reusable finish standards.</li>
+          </ul>
+        </div>
+      </div>
+      <p class="plan-note">Monthly. Cancel anytime. Your data stays yours.</p>
+      <p class="small">Some features cost us money each time they run, such as photo recognition, generated images and storage. Everyone gets a free monthly amount of each. When you use it up, you will see a plain message and the date it resets.</p>
+    </div>
+  </section>
+
+  <section id="faq" class="band" aria-labelledby="faq-h">
+    <div class="wrap">
+      <p class="kicker">Questions</p>
+      <h2 id="faq-h">Good to know.</h2>
+      <div class="faq">
+        <details>
+          <summary>Why is it free for homeowners?</summary>
+          <p>A homeowner scans a space, plans it and shares it. That is the heart of MakeTurn, and it should be easy to try. We charge the businesses that run teams and portfolios on it.</p>
+        </details>
+        <details>
+          <summary>What counts as business use?</summary>
+          <p>Teams. More than [N] properties. Vendor sends. Branding. It depends on what you use, not on who you say you are. If you use none of these, you stay on the free plan.</p>
+        </details>
+        <details>
+          <summary>Can I cancel?</summary>
+          <p>Yes, anytime. It is billed monthly. There is no annual contract.</p>
+        </details>
+        <details>
+          <summary>What happens to my scans if I cancel?</summary>
+          <p>You keep them. You can export them. Business features stop for new work, and nothing is deleted.</p>
+        </details>
+        <details>
+          <summary>Do you sell my data or show ads?</summary>
+          <p>No.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>MakeTurn is in pilot. Sizes are measured by phone; contractors confirm on site.</p>
+    <ul>
+      <li><a href="/property-managers">Property managers</a></li>
+      <li><a href="/brokers">Brokers</a></li>
+      <li><a href="/homeowners">Homeowners</a></li>
+      <li><a href="/pilot.html">Pilot</a></li>
+      <li><a href="/app/signin">Sign in</a></li>
+      <li><a href="/accuracy">How accurate is it?</a></li>
+      <li><a href="/privacy">Privacy</a></li>
+      <li><a href="/support">Support</a></li>
+      <li><a href="/terms">Terms</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>

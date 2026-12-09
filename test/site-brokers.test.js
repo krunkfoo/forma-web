@@ -17,9 +17,15 @@ test('uses the shared header and footer exactly, and the MakeTurn stylesheet', (
 });
 
 test('hero and sections carry the agreed copy', () => {
-  assert.match(html, /<h1>Walk it once\. Hand over a brochure\.<\/h1>/);
+  assert.match(html, /<h1>Market a property\.<\/h1>/);
+  assert.match(html, /One walk gives you a floor plan with sizes and a brochure\./);
+  assert.match(html, /About this property/);
+  for (const field of ['Year built', 'Units', 'Property type']) assert.ok(html.includes(field), field);
+  assert.match(html, /county source/);
+  assert.match(html, /where the county publishes it/);
+  assert.doesNotMatch(html, /parcel|zoning|appraisal.grade|ANSI|listing photos/i);
   assert.match(html, /Say how you want it, and it's rebuilt\./);
-  for (const s of ['How it works', 'Residential and commercial', 'Measurements are locked', 'Edit on the phone or at your desk', 'Two-page lease flyer, hide the price', 'Photos stay on your phone until you share', 'iPhone 12 Pro or newer Pro']) assert.ok(html.includes(s), s);
+  for (const s of ['How it works', 'Residential and commercial', 'Measurements are locked', 'Edit on the phone or at your desk', 'Two-page lease flyer, hide the price', 'iPhone 12 Pro or newer Pro']) assert.ok(html.includes(s), s);
   assert.match(html, /<figcaption[^>]*>Preview<\/figcaption>/);
 });
 
@@ -30,8 +36,7 @@ test('brochure images exist and are under 150KB', () => {
   assert.ok(fs.existsSync(path.join(root, 'public/brokers/demo.gif')));
 });
 
-test('signup form posts to the pilot endpoint with source=brokers', () => {
-  assert.match(html, /<form action="\/pilot" method="post">/);
-  assert.match(html, /name="source" value="brokers"/);
-  assert.match(html, /href="#request"[^>]*>Make my first brochure</);
+test('broker calls to action open the broker early access form', () => {
+  assert.ok((html.match(/href="\/pilot\.html\?source=brokers"[^>]*>Get early access<\/a>/g) || []).length >= 2);
+  assert.match(html, /href="\/accuracy">How accurate is it\?<\/a>/);
 });

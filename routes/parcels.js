@@ -307,10 +307,10 @@ router.post('/api/parcels/lookup', lookupLimiter, async (req, res) => {
       // Not-found and out-of-coverage are expected; the rest mean something is wrong.
       const log = ['address_not_found', 'ambiguous_address', 'no_parcel_coverage', 'lot_too_large'].includes(err.code)
         ? console.warn : console.error;
-      log(`[parcels] lookup failed (${err.code}) provider=${provider.name}`, err.details);
+      log(`[parcels] lookup failed (${err.code}) provider=${provider.name}`);
       return res.status(err.status).json(err.toJSON());
     }
-    console.error('[parcels] unexpected error', err);
+    console.error('[parcels] unexpected error');
     return res.status(500).json({
       error: 'Something went wrong on our side while looking up that address. Try again in a few minutes, or scan your yard now and we\'ll measure it directly.',
       code: 'internal',

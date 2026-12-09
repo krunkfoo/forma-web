@@ -13,29 +13,44 @@
 <header class="site-header"><div class="wrap"><a class="brand" href="/"><img class="mark" src="mark-dark.svg" alt="" width="34" height="24">maketurn</a></div></header>
 <main id="main"><section><div class="wrap prose">
   <h1>Privacy</h1>
-  <p class="lede">This policy explains how MakeTurn handles information from its website, iOS app and manager web app. Effective 5 December 2026.</p>
+  <p class="lede">This policy says what MakeTurn stores, what it sends to other services, and how to delete it. It covers our website, iOS app and manager web app. Effective December 2026.</p>
 
-  <h2>What we collect</h2>
-  <p><strong>Pilot sign-ups and accounts.</strong> We collect the name, email and answers you submit on our site. For an account, we keep your email, any name you provide, hashed sign-in codes and links, and session records such as device name and last use.</p>
-  <p><strong>Work you add.</strong> We store company members and roles, properties, owners' contact details, units, turns, room decisions, notes, checklists, vendors, settings, bid responses and owner approvals.</p>
-  <p><strong>iOS app.</strong> The app creates room scans and measurements. Scans can sync to your company's account. Photos of conditions or damage upload only after company photo consent; the app also asks before uploading photos for an approval link. If you use voice notes, Apple speech recognition processes them on your device. Location is used only for compass heading and is not used to track you. We do not use advertising or tracking technologies.</p>
-  <p><strong>Website and cookies.</strong> The public pages have no analytics or ad trackers. The manager web app uses sign-in and company selection cookies. We briefly count requests by IP address in memory to limit abuse. Our host may keep standard server logs.</p>
+  <h2>What we store on our servers</h2>
+  <p>You can use the app without signing in. Information you do not sync stays on your phone. When you sign in and sync, we store the items below. We keep each one until you delete it or delete your account. We have no automatic expiry yet.</p>
+  <ul>
+    <li>Account email, any name you give, hashed sign-in codes and links, and session records such as device name and last use.</li>
+    <li>Team membership: who is in your team and each person's role.</li>
+    <li>Property name and address.</li>
+    <li>Units and work records: owner contact details, turns, room decisions, notes, checklists, vendors and settings.</li>
+    <li>Photos, but only after your team agrees to photo uploads in Settings. Location is removed from each photo on your phone before it uploads.</li>
+    <li>Brochures you save, including the property address.</li>
+    <li>Vendor and bidder contact details you enter.</li>
+    <li>Pilot signup details: the name, email and next turn date you give on our site.</li>
+    <li>Older bid links, and the names, contact details and answers people sent through them.</li>
+  </ul>
+  <p>Scans stay on your phone. They upload only when team sharing is available and you turn it on. Photo retention settings do not delete photos yet.</p>
 
-  <h2>AI processing</h2>
-  <p>With photo consent, MakeTurn sends selected photos through our server to Anthropic's Claude to identify visible fixtures and possible issues. The server does not save those analysis frames. We also send information you provide for a brochure to Claude to write and revise brochure text. Review AI results before using them.</p>
-
-  <h2>Where information goes</h2>
-  <p>Company records, scans and uploaded photos are stored in a Render Postgres database in the United States. Render hosts our website and server. Resend sends sign-in codes, invitations and other service emails. Anthropic processes the AI requests described above. We do not sell your data.</p>
-  <p>You can use the app without signing in. Information that you do not sync remains on your device, except for a bid or approval link you choose to send. Those links store the information shown to recipients on our server.</p>
+  <h2>What we send to others, and why</h2>
+  <p><strong>County and federal services.</strong> To look up public facts and site imagery, our server sends the property's location, and nothing else, to county parcel services (San Francisco and Sonoma) and to federal map data (USGS elevation and USDA aerial imagery). The facts are year built, unit count, property type, lot and zoning. We do not request owner names from county records. The app sends the location to us in the body of a request, not in the web address. Older app versions put it in the web address, which our host's logs may hold.</p>
+  <p><strong>Anthropic (Claude).</strong> When you use photo recognition, and your team has agreed to photo uploads, we send the room photos through our server to Anthropic's Claude to identify fixtures and possible issues. When you compose or revise a brochure, we send the brochure details, including the address, to Claude. We do not keep the recognition photos or Claude's replies. A brochure is stored only if you save it. Anthropic handles these requests under its own terms. Review AI results before using them.</p>
+  <p><strong>Google Maps.</strong> The app uses Google Maps to show satellite imagery on your phone. Google receives the map area you view. Address suggestions come from Apple Maps.</p>
+  <p><strong>Our service providers.</strong> Company records and uploaded photos are stored in a Render Postgres database in the United States. Render also hosts our website and server. Resend sends sign-in codes, invitations and other service emails. If you use voice notes, Apple speech recognition processes them on your device. The app uses your phone's location for compass heading, to find true north, and to suggest an address. We do not track you.</p>
 
   <h2>Who can see it</h2>
-  <p>People in your company can see information according to their role. MakeTurn staff may access it to operate the service and help you. Bid and approval links can be opened by anyone who has the link. Links expire after 45 days and can be withdrawn; email us if you need a link withdrawn.</p>
+  <p>People in your team see information according to their role. MakeTurn staff may access it to operate the service and help you. Bid links can be opened by anyone who has the link. They expire after 45 days. Email us if you need one withdrawn.</p>
 
   <h2>Photo consent</h2>
-  <p>A regional manager gives company photo consent in Settings. Until then, photo uploads are blocked. Turning consent off stops new uploads. Ask us to remove photos already stored.</p>
+  <p>A regional manager gives photo consent in Settings. Until then, photo uploads are blocked. Turning consent off stops new uploads. To remove photos already stored, see Deleting below.</p>
 
-  <h2>Keeping and deleting information</h2>
-  <p>Company photo retention settings do not currently delete photos automatically. Some deleted work is hidden but remains in the database until removal. You can request deletion of your sign-up, account or company data by emailing <a href="mailto:hello@maketurn.ai">hello@maketurn.ai</a> from your account email. Deletion requests are handled manually. Account deletion can also remove a company if you are its last active member; a company with other members remains for them. Deleted information may remain in backups until they expire, and email providers may keep their own records.</p>
+  <h2>Deleting</h2>
+  <p><strong>Your account.</strong> In the app, go to Settings and choose Delete account. This removes your account right away. If you are the last active member of your team, it also removes the team's records, photos, brochures and links. If other people remain, the team keeps its records for them.</p>
+  <p><strong>A property, unit or photo.</strong> The app has no delete button for these yet. Email <a href="mailto:hello@maketurn.ai">hello@maketurn.ai</a> from your account email and we will remove them from our servers. Deleting a property or unit also removes its photos, brochure and bid links. Removing an item inside the app only hides it for now.</p>
+  <p><strong>A whole team.</strong> When team sharing is available, a regional manager can delete the team. Its data is removed after a 30 day hold.</p>
+  <p><strong>Pilot signups.</strong> Email us from the address you used and we will delete your signup.</p>
+  <p><strong>Server logs.</strong> Our host keeps standard server logs for a limited period set by our hosting provider. We also count requests by IP address in memory briefly to limit abuse. Email providers may keep their own records.</p>
+
+  <h2>What we never do</h2>
+  <p>We do not sell your data. We do not show ads or use advertising or tracking technologies. We do not share data across teams. The public pages have no analytics. The manager web app uses sign-in and team selection cookies.</p>
 
   <h2>Children</h2>
   <p>MakeTurn is not directed at children under 13.</p>
@@ -46,6 +61,6 @@
   <h2>Contact</h2>
   <p>For privacy questions or deletion requests, email <a href="mailto:hello@maketurn.ai">hello@maketurn.ai</a>.</p>
 </div></section></main>
-<footer class="site-footer"><div class="wrap"><p>MakeTurn is in pilot. Verify measurements before ordering or building.</p><ul><li><a href="/privacy">Privacy</a></li><li><a href="/support">Support</a></li><li><a href="/terms">Terms</a></li></ul></div></footer>
+<footer class="site-footer"><div class="wrap"><p>MakeTurn is in pilot. Verify measurements before ordering or building.</p><ul><li><a href="/accuracy">How accurate is it?</a></li><li><a href="/privacy">Privacy</a></li><li><a href="/support">Support</a></li><li><a href="/terms">Terms</a></li></ul></div></footer>
 </body>
 </html>

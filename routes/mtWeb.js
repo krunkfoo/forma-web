@@ -77,7 +77,7 @@ router.post('/signin', startLimit, wrap(async (req, res) => {
   try {
     await authRoutes.issueSignin(addr);
   } catch (err) {
-    if (err.code !== 'EMAIL_NOT_CONFIGURED') console.error('MakeTurn web sign-in email failed', err);
+    if (err.code !== 'EMAIL_NOT_CONFIGURED') console.error('MakeTurn web sign-in email failed');
     return res.status(503).render('app/signin', { error: 'We could not send the email just now. Please try again soon.', value: addr });
   }
   // The same page whether or not the address has an account.
@@ -318,7 +318,7 @@ router.post('/turns/:id/approval/resend', gate, staff, wrap(async (req, res) => 
       `${req.mtUser.name || req.mtUser.email} asked you to look at this turnover again.`, '', `Open it here: ${link.data.url}`, '',
       `If you did not expect this, you can ignore it.`].join('\n') });
   } catch (err) {
-    console.error('MakeTurn approval resend failed', err.message);
+    console.error('MakeTurn approval resend failed');
     return back(res, url, 'emailFailed', true);
   }
   back(res, url, 'resent');
@@ -527,7 +527,7 @@ router.post('/settings/team/invite', gate, staff, regional, wrap(async (req, res
   const m = { id: crypto.randomUUID(), email: addr, role, ownerId, status: 'invited', actorId: req.mtUser.id };
   if (existing) await mt.reviveMember(req.companyId, existing.id, m); else await mt.addMember(null, req.companyId, m);
   let emailed = true;
-  try { await authRoutes.issueSignin(addr); } catch (err) { emailed = false; console.error('MakeTurn invite email failed', err.message); }
+  try { await authRoutes.issueSignin(addr); } catch (err) { emailed = false; console.error('MakeTurn invite email failed'); }
   back(res, url, emailed ? 'invited' : 'invitedNoEmail');
 }));
 

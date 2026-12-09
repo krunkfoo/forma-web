@@ -34,7 +34,7 @@ async function notifyManager(linkId, subject, body) {
   const to = await managerFor(linkId);
   if (!to) return;
   try { await email.sendEmail({ to, subject, text: body }); }
-  catch (err) { console.error('MakeTurn bid email failed', err.message); }
+  catch (err) { console.error('MakeTurn bid email failed'); }
 }
 async function awarded(link) {
   const binding = await mt.bindingFor(link.id);

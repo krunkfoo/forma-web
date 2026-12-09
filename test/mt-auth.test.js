@@ -171,7 +171,7 @@ const sqlStrings = (src) => [...src.matchAll(/`([^`]*)`|'((?:[^'\\\n]|\\.)*)'|"(
   .map((m) => m[1] ?? m[2] ?? m[3]).filter((s) => SQL_WORD.test(s));
 // Two statements have no company in hand by design: the change counter (mt_companies is keyed by id) and the
 // lookup that finds a link's company from the public link id.
-const ALLOWED = [/UPDATE mt_companies SET seq = seq \+ \$2 WHERE id = \$1/, /FROM mt_link_bindings WHERE link_id = \$1/];
+const ALLOWED = [/UPDATE mt_companies SET seq = seq \+ \$2 WHERE id = \$1/, /UPDATE mt_companies SET deleted_at = \$2 WHERE id = \$1/, /FROM mt_link_bindings WHERE link_id = \$1/];
 const unscoped = (sqls) => sqls.filter((s) =>
   !/company_id\s*=\s*\$\d/.test(s) && !(/INSERT\s+INTO/i.test(s) && /\([^)]*\bcompany_id\b/.test(s)) && !ALLOWED.some((r) => r.test(s)));
 

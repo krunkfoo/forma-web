@@ -78,7 +78,7 @@ dialog.player .x{position:absolute;top:-52px;right:0;height:40px;padding:0 16px;
 .outputs{padding-block:72px;border-top:1px solid var(--line)}
 .sec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px 40px;margin-bottom:40px}
 .sec-head p{color:var(--ink2);max-width:30em}
-.screens{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.screens{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
 .screen figure{margin:0}
 .device{border-radius:34px;padding:9px;background:#141518;box-shadow:var(--shadow)}
 .device img{border-radius:26px;width:100%;aspect-ratio:585/1266;object-fit:cover}

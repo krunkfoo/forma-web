@@ -3,6 +3,7 @@
 // requireMember, never from a request body. Functions take an optional transaction client `c`.
 const { isDeepStrictEqual } = require('util');
 const db = require('./index');
+const accounts = require('./mtAccounts');
 const { stableId, lowerIds } = require('../lib/stableId');
 
 const exec = (c, sql, params) => (c || db).query(sql, params);
@@ -71,12 +72,14 @@ async function pull(companyId, since, limit) {
 const PARENT_TYPES = {
   settings: null, owner: null, property: null,
   floorPlan: ['property'], unit: ['property'], turn: ['unit'],
+  scan: ['unit'], job: ['unit'], electricalPin: ['scan'],
   roomDecision: ['turn'], damagePin: ['turn'], checkAnswer: ['turn'], bid: ['turn'], approval: ['turn'],
   link: ['turn'], rateSample: ['turn'], photo: ['turn', 'floorPlan'], tag: ['turn'],
 };
-const WALKER_TYPES = ['floorPlan', 'unit', 'turn', 'roomDecision', 'damagePin', 'checkAnswer', 'photo', 'tag'];
+const WALKER_TYPES = ['floorPlan', 'unit', 'turn', 'roomDecision', 'damagePin', 'checkAnswer', 'photo', 'tag', 'scan', 'job', 'electricalPin'];
 
 function mayWrite(role, type, data) {
+  if (process.env.TEAM_SYNC_ENABLED === 'true' && ['property', 'floorPlan', 'unit', 'scan', 'job'].includes(type)) return true;
   if (type === 'settings') return data.scope === 'company' ? role === 'regional' : role === 'manager' || role === 'regional';
   if (role === 'walker') return WALKER_TYPES.includes(type);
   return role === 'manager' || role === 'regional';
@@ -107,6 +110,7 @@ function guardServerFields(type, stored, data) {
 // saw. A whole settings record is web-owned. An approval decision is still kept from the stored copy by guardServerFields.
 const WEB_FIELDS = {
   bid: ['chosen'],
+  job: ['ownerId'],
   turn: ['assigneeId', 'startedWorkAt', 'doneAt', 'doneBy', 'settings', 'settingsAt'],
   approval: ['decision', 'decidedAt', 'decidedByName', 'decidedVia', 'comment'],
 };
@@ -120,6 +124,26 @@ async function applyOne(c, companyId, actor, role, sent, now) {
   const rejected = (error, stored) => ({ id: r && r.id, status: 'rejected', error, ...(stored && { record: envelope(stored) }) });
   if (!isObject(r) || typeof r.id !== 'string' || !UUID.test(r.id) || !Object.hasOwn(PARENT_TYPES, r.type)) return rejected('invalid');
   const { id, type, data } = r;
+  if (!isObject(data)) return rejected('invalid');
+  if (process.env.TEAM_SYNC_ENABLED === 'true' && ['property', 'unit', 'scan', 'job'].includes(type)
+      && /"(?:ownerName|ownerEmail|ownerPhone|tenant[A-Za-z]*|occupant[A-Za-z]*|resident[A-Za-z]*|clientName)"/i.test(JSON.stringify(data))) {
+    return rejected('personal_data');
+  }
+  if (process.env.TEAM_SYNC_ENABLED === 'true' && type === 'owner') return rejected('personal_data');
+  if ((type === 'scan' || type === 'job') && process.env.TEAM_SYNC_ENABLED !== 'true') return rejected('team_sync_disabled');
+  if (type === 'scan' || type === 'job') {
+    if (type === 'job' && (!['quote', 'market', 'improve'].includes(data.kind)
+        || !['scanned', 'checking', 'work_list_ready', 'sent', 'done'].includes(data.status)
+        || (data.nextStep != null && (typeof data.nextStep !== 'string' || data.nextStep.length > 500)))) return rejected('invalid');
+    if (type === 'scan' && (!['home', 'room', 'yard'].includes(data.kind)
+        || [data.fileId, data.modelFileId, data.photoManifestFileId, data.yardFileId, data.yardImageFileId,
+          ...list(data.photoFileIds)].some((value) => value != null && !UUID.test(value)))) return rejected('invalid');
+    if (type === 'job' && data.ownerId != null) {
+      if (!UUID.test(data.ownerId)) return rejected('invalid');
+      const people = await listPeople(companyId);
+      if (!people.some((p) => p.userId === data.ownerId && p.status === 'active')) return rejected('owner_not_on_team');
+    }
+  }
   const updatedAt = new Date(r.updatedAt);
   const deletedAt = r.deletedAt == null ? null : new Date(r.deletedAt);
   if (!isObject(data) || Number.isNaN(updatedAt.getTime()) || (deletedAt && Number.isNaN(deletedAt.getTime()))
@@ -132,6 +156,11 @@ async function applyOne(c, companyId, actor, role, sent, now) {
     if (!ok || id !== stableId('settings', data.scope, data.scopeId)) return rejected('invalid');
   }
   const stored = await getRow(c, companyId, id);
+  if (type === 'job' && stored && data.ownerId !== undefined && data.ownerId !== stored.data.ownerId) return rejected('handoff_required', stored);
+  if (type === 'job' && stored && data.status !== stored.data.status) {
+    const order = ['scanned', 'checking', 'work_list_ready', 'sent', 'done'];
+    if (order.indexOf(data.status) !== order.indexOf(stored.data.status) + 1) return rejected('invalid_status_transition', stored);
+  }
   if (!mayWrite(role, type, data)) return rejected('forbidden', stored);
   if (stored && stored.type !== type) return rejected('wrong_type', stored);
 
@@ -139,6 +168,7 @@ async function applyOne(c, companyId, actor, role, sent, now) {
   const clamped = at.getTime() > now.getTime() + FUTURE_SLACK_MS;
   if (clamped) at = now;
   if (stored && !(at.getTime() > new Date(stored.updated_at).getTime())) return { id, status: 'stale', record: envelope(stored) };
+  if (stored?.deleted_at && !deletedAt) return rejected('deleted', stored);
 
   // Web-owned fields: a changed value needs the version the sender last saw. A field left out is not a change; the
   // stored value is kept (null clears one), so a phone edit of the other fields does not wipe the web's values.
@@ -157,6 +187,7 @@ async function applyOne(c, companyId, actor, role, sent, now) {
   if (parentTypes) {
     const parent = await getRow(c, companyId, r.parentId);
     if (!parent) return rejected('parent_missing', stored);
+    if (parent.deleted_at) return rejected('parent_deleted', stored);
     if (!parentTypes.includes(parent.type)) return rejected('wrong_type', stored);
   }
 
@@ -197,10 +228,10 @@ const getMembership = async (companyId, userId) => {
 
 const listMembers = async (companyId) => {
   const { rows } = await exec(null,
-    `SELECT m.id, m.email, m.role, m.owner_id, m.status, u.name
+    `SELECT m.id, m.user_id, m.email, m.role, m.owner_id, m.status, u.name
      FROM mt_memberships m LEFT JOIN mt_users u ON u.id = m.user_id
      WHERE m.company_id = $1 AND m.deleted_at IS NULL ORDER BY m.created_at`, [companyId]);
-  return rows.map((r) => ({ id: r.id, email: r.email, name: r.name || null, role: r.role, ownerId: r.owner_id || null, status: r.status }));
+  return rows.map((r) => ({ id: r.id, userId: r.user_id || null, email: r.email, name: r.name || null, role: r.role, ownerId: r.owner_id || null, status: r.status }));
 };
 
 // Members with their user id, which is what a record's updatedBy holds.
@@ -340,6 +371,78 @@ const getFile = async (c, companyId, id) => {
   return rows[0] || null;
 };
 
+const storageUsed = async (c, companyId) => {
+  const { rows } = await exec(c, `SELECT COALESCE(SUM(size_bytes), 0) AS bytes FROM mt_files WHERE company_id = $1 AND deleted_at IS NULL`, [companyId]);
+  return Number(rows[0].bytes);
+};
+
+async function softDeleteTree(c, companyId, rootId, at, actorId) {
+  const records = (await exec(c, `SELECT * FROM mt_records WHERE company_id = $1`, [companyId])).rows;
+  const ids = new Set([rootId]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const row of records) if (ids.has(row.parent_id) && !ids.has(row.id)) { ids.add(row.id); changed = true; }
+  }
+  for (const row of records) if (ids.has(row.id) && !row.deleted_at) {
+    await putRecord(c, companyId, { id: row.id, type: row.type, parentId: row.parent_id, data: row.data,
+      updatedAt: at, updatedBy: actorId, deletedAt: at });
+  }
+  return ids;
+}
+
+const softDeleteFiles = (c, companyId, ids, at) => exec(c,
+  `UPDATE mt_files SET deleted_at = $2 WHERE company_id = $1 AND id = ANY($3) AND deleted_at IS NULL`, [companyId, at, [...ids]]);
+
+async function hardDeleteFiles(c, companyId, ids) {
+  const unique = [...new Set(ids.filter(Boolean))];
+  if (!unique.length) return { files: 0, fileParts: 0 };
+  const parts = await exec(c, `DELETE FROM mt_file_parts WHERE company_id = $1 AND file_id = ANY($2)`, [companyId, unique]);
+  const files = await exec(c, `DELETE FROM mt_files WHERE company_id = $1 AND id = ANY($2)`, [companyId, unique]);
+  return { files: files.rowCount || 0, fileParts: parts.rowCount || 0 };
+}
+
+// All dependent rows are removed on the caller's transaction client. Brochure ids are the app's project ids.
+async function hardDeleteTree(c, companyId, rootId) {
+  const rows = (await exec(c, `SELECT id, parent_id, type, data FROM mt_records WHERE company_id = $1`, [companyId])).rows;
+  const ids = new Set([rootId]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const row of rows) if (ids.has(row.parent_id) && !ids.has(row.id)) { ids.add(row.id); changed = true; }
+  }
+  const tree = rows.filter((row) => ids.has(row.id));
+  const turnIds = tree.filter((row) => row.type === 'turn').map((row) => row.id);
+  const fileIds = tree.flatMap((row) => {
+    if (row.type === 'scan') return [row.data.fileId, row.data.modelFileId, row.data.photoManifestFileId,
+      row.data.yardFileId, row.data.yardImageFileId, ...list(row.data.photoFileIds)];
+    if (row.type === 'floorPlan') return list(row.data.scans).map((scan) => scan && scan.fileId);
+    if (row.type === 'photo') return [row.id];
+    return [];
+  });
+  const linkIds = turnIds.length ? (await exec(c,
+    `SELECT link_id, turn_id FROM mt_link_bindings WHERE company_id = $1`, [companyId])).rows
+    .filter((r) => turnIds.includes(r.turn_id)).map((r) => r.link_id) : [];
+  const counts = { records: 0, files: 0, fileParts: 0, links: 0, bids: 0, approvals: 0, brochures: 0 };
+  for (const linkId of linkIds) {
+    await exec(c, `DELETE FROM mt_link_bindings WHERE company_id = $1 AND link_id = $2`, [companyId, linkId]);
+    await exec(c, `DELETE FROM mt_bid_questions WHERE company_id = $1 AND link_id = $2`, [companyId, linkId]);
+    await exec(c, `DELETE FROM mt_bid_visits WHERE company_id = $1 AND link_id = $2`, [companyId, linkId]);
+    await exec(c, `DELETE FROM mt_bid_completion WHERE company_id = $1 AND link_id = $2`, [companyId, linkId]);
+  }
+  Object.assign(counts, await accounts.deleteLinks(c, linkIds));
+  Object.assign(counts, await hardDeleteFiles(c, companyId, fileIds));
+  counts.records = (await exec(c, `DELETE FROM mt_records WHERE company_id = $1 AND id = ANY($2)`, [companyId, [...ids]])).rowCount || 0;
+  return counts;
+}
+
+async function requestTeamPurge(c, companyId, actorId, at) {
+  await exec(c, `UPDATE mt_companies SET deleted_at = $2 WHERE id = $1`, [companyId, at]);
+  await exec(c, `INSERT INTO mt_team_purges (company_id, requested_at, purge_at, requested_by)
+    VALUES ($1,$2,$3,$4) ON CONFLICT (company_id) DO UPDATE SET requested_at=$2, purge_at=$3, requested_by=$4`,
+  [companyId, at, new Date(at.getTime() + 30 * 86400000), actorId]);
+}
+
 const createFile = (c, companyId, f) => exec(c,
   `INSERT INTO mt_files (company_id, id, kind, size_bytes, sha256, content_type, created_by, updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$7)`,
   [companyId, f.id, f.kind, f.size, f.sha256, f.contentType, f.createdBy]);
@@ -368,6 +471,15 @@ const readParts = async (c, companyId, id) => {
 };
 
 const dropParts = (c, companyId, id) => exec(c, `DELETE FROM mt_file_parts WHERE company_id = $1 AND file_id = $2`, [companyId, id]);
+const deletePhotoRecord = (c, companyId, id) => exec(c,
+  `DELETE FROM mt_records WHERE company_id = $1 AND id = $2 AND type = 'photo'`, [companyId, id]);
+const softDeleteTeamRows = async (c, companyId, at, actorId) => {
+  await exec(c, `UPDATE mt_memberships SET deleted_at = $2 WHERE company_id = $1 AND deleted_at IS NULL`, [companyId, at]);
+  await exec(c, `UPDATE mt_files SET deleted_at = $2 WHERE company_id = $1 AND deleted_at IS NULL`, [companyId, at]);
+  const rows = await exec(c, `SELECT * FROM mt_records WHERE company_id = $1 AND deleted_at IS NULL`, [companyId]);
+  for (const row of rows.rows) await putRecord(c, companyId, { id: row.id, type: row.type, parentId: row.parent_id,
+    data: row.data, updatedAt: at, updatedBy: actorId, deletedAt: at });
+};
 
 // ── Account deletion ────────────────────────────────────────
 // Whether anyone but this user is an active member. Pending invites do not count.
@@ -391,6 +503,9 @@ async function forgetUser(c, companyId, userId) {
 // rows and the company row itself (db/mtAccounts.js deleteLinks, deleteCompany), which belong to no company_id.
 async function deleteCompany(c, companyId) {
   const { rows } = await exec(c, `SELECT link_id FROM mt_link_bindings WHERE company_id = $1`, [companyId]);
+  await exec(c, `DELETE FROM brochures WHERE company_id = $1`, [companyId]);
+  await exec(c, `DELETE FROM mt_property_purges WHERE company_id = $1`, [companyId]);
+  await exec(c, `DELETE FROM mt_team_purges WHERE company_id = $1`, [companyId]);
   await exec(c, `DELETE FROM mt_link_bindings WHERE company_id = $1`, [companyId]);
   await exec(c, `DELETE FROM mt_file_parts WHERE company_id = $1`, [companyId]);
   await exec(c, `DELETE FROM mt_files WHERE company_id = $1`, [companyId]);
@@ -426,5 +541,6 @@ module.exports = {
   getMembership, listMembers, listPeople, getMemberByEmail, getMember, addMember, reviveMember, updateMember, countRegionals,
   bindingFor, linkCreator, linkCreatorEmail, awardedBidForLink, addBinding, bidLinksFor, bidResponsesFor, recordBidResponse, recordApprovalDecision,
   bidQuestions, addBidQuestion, answerBidQuestion, addBidVisit, addBidCompletion, bidCompletion, bidCompletionPhoto,
-  getFile, createFile, advanceFile, completeFile, resetFile, putPart, readParts, dropParts,
+  getFile, createFile, advanceFile, completeFile, resetFile, putPart, readParts, dropParts, deletePhotoRecord,
+  storageUsed, softDeleteTree, softDeleteFiles, hardDeleteTree, hardDeleteFiles, requestTeamPurge, softDeleteTeamRows,
 };

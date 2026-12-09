@@ -7,6 +7,19 @@ before(t.ready);
 
 const statuses = (res) => res.body.results.map((r) => r.status);
 
+test('team records are unavailable while team sync is disabled', async () => {
+  const previous = process.env.TEAM_SYNC_ENABLED;
+  delete process.env.TEAM_SYNC_ENABLED;
+  try {
+    const team = await t.makeTeam('team-off');
+    const result = await push(team.manager, team.companyId, [rec('job', uuid(), uuid(), { kind: 'quote', status: 'scanned' }, 1)]);
+    assert.deepEqual([result.body.results[0].status, result.body.results[0].error], ['rejected', 'team_sync_disabled']);
+  } finally {
+    if (previous === undefined) delete process.env.TEAM_SYNC_ENABLED;
+    else process.env.TEAM_SYNC_ENABLED = previous;
+  }
+});
+
 test('StableID matches the spec vectors', () => {
   assert.equal(stableId('11111111-1111-1111-1111-111111111111', 'maria@example.com'), '25d91d2b-cb0f-39af-2caf-1f1503400cc0');
   assert.equal(stableId('turn', '22222222-2222-2222-2222-222222222222', '2'), '0096240c-42d6-9ecd-4686-7063c00fa0c9');

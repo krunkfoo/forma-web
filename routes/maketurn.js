@@ -56,7 +56,7 @@ async function notifyPilot(subject, fields) {
       }),
     });
   } catch (err) {
-    console.error('[Pilot] Resend error:', err);  // the sign-up is already stored
+    console.error('[Pilot] Resend error:');  // the sign-up is already stored
   }
 }
 
@@ -84,7 +84,7 @@ router.post('/pilot', limiter(10, 60 * 60 * 1000), async (req, res) => {
       [name, row.company, row.role, row.next_turn_date, row.turns_per_year, row.contractor_workflow, row.phone_model, email, row.source, sha256(token)]
     );
   } catch (err) {
-    console.error('POST /pilot error', err);
+    console.error('POST /pilot error');
     return res.status(500).render('maketurn/notice', { title: 'Something went wrong', message: 'Please try again in a few minutes.' });
   }
   const broker = row.source === 'brokers';
@@ -110,7 +110,7 @@ router.post('/pilot/details', limiter(10, 60 * 60 * 1000), async (req, res) => {
       [fields.company, fields.turns_per_year, fields.contractor_workflow, fields.phone_model, sha256(clip(b.token, 100)), cutoff]
     ));
   } catch (err) {
-    console.error('POST /pilot/details error', err);
+    console.error('POST /pilot/details error');
     return res.status(500).render('maketurn/notice', { title: 'Something went wrong', message: 'Please try again in a few minutes.' });
   }
   if (!found.length) {
@@ -201,7 +201,7 @@ router.post('/api/links', requireAppKey, async (req, res) => {
     if (problem) return res.status(problem.status).json({ error: problem.error });
     res.status(201).json(await insertLink((sql, params) => db.query(sql, params), req.body));
   } catch (err) {
-    console.error('POST /api/links error', err);
+    console.error('POST /api/links error');
     res.status(500).json({ error: 'Server error' });
   }
 });
@@ -458,7 +458,7 @@ async function tellManager(link, decision, name, comment) {
       `${name} ${decision === 'approved' ? 'approved' : 'asked a question or requested changes on'} ${what}.`,
       comment ? `\n${comment}` : '', '', 'Open MakeTurn to see the answer.'].join('\n') });
   } catch (err) {
-    console.error('MakeTurn approval email failed', err.message);
+    console.error('MakeTurn approval email failed');
   }
 }
 

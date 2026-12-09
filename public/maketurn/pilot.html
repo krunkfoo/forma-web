@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Join the MakeTurn pilot</title>
-<meta name="description" content="Sign up for the free MakeTurn pilot. Bring one upcoming vacant-unit turn and we help you plan it.">
+<meta name="description" content="Get early access to MakeTurn. Tell us what you plan to scan.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="site.css">
@@ -40,13 +40,13 @@
     <div class="wrap pilot-grid">
       <div>
         <p class="kicker">Free pilot</p>
-        <h1>Plan my first turn</h1>
-        <p class="lede">Bring one upcoming vacant unit. We plan it with you.</p>
+        <h1 id="pilot-title">Plan my first turn</h1>
+        <p class="lede" id="pilot-lede">Bring one upcoming vacant unit. We plan it with you.</p>
         <h2 style="font-size:1.3rem;margin:40px 0 0;letter-spacing:-0.02em">What happens next</h2>
-        <ol class="next-list" style="margin-top:20px">
+        <ol class="next-list" id="next-list" style="margin-top:20px">
           <li><strong>We email you.</strong><span>We pick the upcoming turn and a time that suits you.</span></li>
           <li><strong>We help with the walkthrough.</strong><span>You scan the unit with your iPhone Pro, and we help with the scope.</span></li>
-          <li><strong>You use your own contractors.</strong><span>Send them the scope by link, then compare their bids.</span></li>
+          <li><strong>You use your own contractors.</strong><span>Email them the measured work list to price.</span></li>
         </ol>
       </div>
       <div class="form-card">
@@ -65,11 +65,11 @@
             <input id="name" name="name" type="text" autocomplete="name" required>
           </div>
           <div class="field">
-            <label for="next_turn_date">When is your next turn? <span class="hint">(a rough date is fine)</span></label>
-            <input id="next_turn_date" name="next_turn_date" type="text">
+            <label for="next_turn_date" id="project-label">When is your next turn? <span class="hint">(a rough date is fine)</span></label>
+            <input id="next_turn_date" name="next_turn_date" type="text" maxlength="40">
           </div>
           <button class="btn" type="submit">Send</button>
-          <p class="small" style="margin:14px 0 0">We'll email you to plan your first turn. After you send this, you can add a few optional details.</p>
+          <p class="small" id="pilot-note" style="margin:14px 0 0">We'll email you to plan your first turn. After you send this, you can add a few optional details.</p>
         </form>
       </div>
     </div>
@@ -85,12 +85,45 @@
       <li><a href="/homeowners">Homeowners</a></li>
       <li><a href="/pilot.html">Pilot</a></li>
       <li><a href="/app/signin">Sign in</a></li>
+      <li><a href="/accuracy">How accurate is it?</a></li>
       <li><a href="/privacy">Privacy</a></li>
       <li><a href="/support">Support</a></li>
       <li><a href="/terms">Terms</a></li>
     </ul>
   </div>
 </footer>
-<script>var s=new URLSearchParams(location.search).get('source');if(s==='brokers'||s==='homeowners')document.getElementById('source').value=s;</script>
+<script>
+var s = new URLSearchParams(location.search).get('source');
+var copy = {
+  brokers: {
+    title: 'Market your next listing',
+    lede: 'Tell us about your next listing. We will help you make a floor plan with sizes and a brochure.',
+    question: 'What is your next listing?',
+    note: "We'll email you about your next listing.",
+    steps: ['We email you about the listing.', 'We help you scan the property with an iPhone Pro.', 'You get a floor plan with sizes and a brochure.'],
+    headings: ['We email you.', 'We help with the walkthrough.', 'You get the brochure.']
+  },
+  homeowners: {
+    title: 'Improve your space',
+    lede: 'Tell us which room or project you want to plan.',
+    question: 'Which room or project are you planning?',
+    note: "We'll email you about your room or project.",
+    steps: ['We email you about your project.', 'We help you scan the space with an iPhone Pro.', 'You see the plan and can share it.'],
+    headings: ['We email you.', 'We help with the walkthrough.', 'You share the plan.']
+  }
+};
+if (s === 'pm') s = 'pilot';
+if (copy[s]) {
+  document.getElementById('source').value = s;
+  document.getElementById('pilot-title').textContent = copy[s].title;
+  document.getElementById('pilot-lede').textContent = copy[s].lede;
+  document.getElementById('project-label').textContent = copy[s].question;
+  document.getElementById('pilot-note').textContent = copy[s].note;
+  var spans = document.querySelectorAll('#next-list li span');
+  copy[s].steps.forEach(function (step, i) { spans[i].textContent = step; });
+  var headings = document.querySelectorAll('#next-list li strong');
+  copy[s].headings.forEach(function (heading, i) { headings[i].textContent = heading; });
+}
+</script>
 </body>
 </html>

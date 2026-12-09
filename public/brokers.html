@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MakeTurn for brokers: walk it once, hand over a brochure</title>
-<meta name="description" content="Scan a home or a commercial space with an iPhone Pro. Get a measured floor plan and a printable brochure. Say how you want it, and it's rebuilt.">
+<title>MakeTurn for brokers: market a property</title>
+<meta name="description" content="One walk gives you a floor plan with sizes and a brochure. Scan a home or commercial space with an iPhone Pro. Say how you want it, and it's rebuilt.">
 <link rel="icon" href="/maketurn/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/maketurn/site.css">
 <style>
@@ -50,9 +50,9 @@
     <div class="wrap hero-grid">
       <div>
         <p class="kicker">For brokers and listing agents</p>
-        <h1>Walk it once. Hand over a brochure.</h1>
-        <p class="lede">Scan a home or a commercial space with an iPhone Pro. Get a measured floor plan and a printable brochure. Say how you want it, and it's rebuilt.</p>
-        <div class="cta-row"><a class="btn" href="#request">Make my first brochure</a></div>
+        <h1>Market a property.</h1>
+        <p class="lede">One walk gives you a floor plan with sizes and a brochure. Scan a home or commercial space with an iPhone Pro. Say how you want it, and it's rebuilt.</p>
+        <div class="cta-row"><a class="btn" href="/pilot.html?source=brokers">Get early access</a></div>
       </div>
       <figure class="hero-demo"><img src="/brokers/demo.gif" width="720" height="540" alt="A walk-through scan becoming a listing brochure with a measured floor plan"><figcaption>Preview</figcaption></figure>
     </div>
@@ -109,6 +109,23 @@
     </div>
   </section>
 
+  <section class="band" aria-labelledby="property-h">
+    <div class="wrap split">
+      <div>
+        <p class="kicker">County records</p>
+        <h2 id="property-h">About this property.</h2>
+      </div>
+      <div>
+        <p>Year built, units and property type each show their county source and where the county publishes it.</p>
+        <ul class="ticks">
+          <li>Year built: county assessor record, with a link to the county page.</li>
+          <li>Units: county assessor record, with a link to the county page.</li>
+          <li>Property type: county assessor record, with a link to the county page.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
   <section class="band" aria-labelledby="edit-h">
     <div class="wrap split">
       <div>
@@ -124,29 +141,15 @@
       <p class="kicker">FAQ</p>
       <h2 id="faq-h">Good to know.</h2>
       <div class="faq">
-        <details><summary>Which phone do I need?</summary><p>An iPhone 12 Pro or newer Pro model, or an iPad Pro. Get the MakeTurn app to scan.</p></details>
-        <details><summary>Where do my photos go?</summary><p>Photos stay on your phone until you share.</p></details>
-        <details><summary>Can I use my own photos?</summary><p>Yes.</p></details>
+        <details><summary>Which phone do I need?</summary><p>An iPhone 12 Pro or newer Pro model, or an iPad Pro. Get early access to scan.</p></details>
       </div>
     </div>
   </section>
 
   <section id="request" class="band final" aria-labelledby="request-h">
     <div class="wrap">
-      <h2 id="request-h">Make my first brochure.</h2>
-      <div class="form-card" style="max-width:520px;margin:32px auto 0;text-align:left">
-        <form action="/pilot" method="post">
-          <input type="hidden" name="source" value="brokers">
-          <div aria-hidden="true" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden">
-            <label for="b-website">Website</label>
-            <input id="b-website" name="website" type="text" tabindex="-1" autocomplete="off">
-          </div>
-          <div class="field"><label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" required></div>
-          <div class="field"><label for="name">Name</label><input id="name" name="name" type="text" autocomplete="name" required></div>
-          <div class="field"><label for="company">Brokerage <span class="hint">(optional)</span></label><input id="company" name="company" type="text" autocomplete="organization"></div>
-          <button class="btn" type="submit">Make my first brochure</button>
-        </form>
-      </div>
+      <h2 id="request-h">Ready for your next listing?</h2>
+      <div class="cta-row"><a class="btn" href="/pilot.html?source=brokers">Get early access</a></div>
     </div>
   </section>
 </main>
@@ -159,6 +162,7 @@
       <li><a href="/homeowners">Homeowners</a></li>
       <li><a href="/pilot.html">Pilot</a></li>
       <li><a href="/app/signin">Sign in</a></li>
+      <li><a href="/accuracy">How accurate is it?</a></li>
       <li><a href="/privacy">Privacy</a></li>
       <li><a href="/support">Support</a></li>
       <li><a href="/terms">Terms</a></li>

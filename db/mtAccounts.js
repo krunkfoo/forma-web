@@ -89,11 +89,13 @@ const deleteCompany = (c, id) => exec(c, 'DELETE FROM mt_companies WHERE id = $1
 
 // The public link rows of a deleted company (their bindings are already gone).
 const deleteLinks = async (c, linkIds) => {
+  const counts = { links: 0, bids: 0, approvals: 0 };
   for (const id of linkIds) {
-    await exec(c, 'DELETE FROM bid_responses WHERE link_id = $1', [id]);
-    await exec(c, 'DELETE FROM approval_responses WHERE link_id = $1', [id]);
-    await exec(c, 'DELETE FROM share_links WHERE id = $1', [id]);
+    counts.bids += (await exec(c, 'DELETE FROM bid_responses WHERE link_id = $1', [id])).rowCount || 0;
+    counts.approvals += (await exec(c, 'DELETE FROM approval_responses WHERE link_id = $1', [id])).rowCount || 0;
+    counts.links += (await exec(c, 'DELETE FROM share_links WHERE id = $1', [id])).rowCount || 0;
   }
+  return counts;
 };
 
 // The user's own rows. Sign-in rows go by email, so the rate-limit count starts again too.

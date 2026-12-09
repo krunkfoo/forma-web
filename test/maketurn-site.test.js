@@ -14,15 +14,15 @@ const RETIRED = ['contractors.html', 'sample.html'];
 
 test('hero: headline, subhead, one primary button to the pilot and one text link to the scope', () => {
   const home = read(PM);
-  assert.match(home, /<h1>One walkthrough\. One scope\. Bids you can compare\.<\/h1>/);
-  assert.match(home, /Scan a vacant unit with your iPhone and send every contractor the same room-by-room paint and flooring scope\./);
-  assert.match(home, /<a class="btn" href="pilot\.html">Plan my first turn<\/a>/);
-  assert.match(home, /<a class="text-link" href="#scope">See a sample scope<\/a>/);
+  assert.match(home, /<h1>Get work quoted\.<\/h1>/);
+  assert.match(home, /Walk the vacant unit\. Email your painter and flooring vendor a measured work list to price\./);
+  assert.match(home, /<a class="btn" href="pilot\.html\?source=pm">Get early access<\/a>/);
+  assert.match(home, /<a class="text-link" href="#scope">See how the work list works<\/a>/);
   assert.match(home, /id="scope"/);
 });
 
 test('on each page every call to action has the same label; property managers go to the pilot page', () => {
-  const pages = { [PM]: ['pilot.html', 'Plan my first turn'], 'pilot.html': [null, null], 'homeowners.html': ['/pilot.html?source=homeowners', 'Get the MakeTurn app'] };
+  const pages = { [PM]: ['pilot.html?source=pm', 'Get early access'], 'pilot.html': [null, null], 'homeowners.html': ['/pilot.html?source=homeowners', 'Get early access'] };
   for (const [f, [want, wantLabel]] of Object.entries(pages)) {
     const ctas = [...main(read(f)).matchAll(/<a class="btn[^"]*" href="([^"]+)"[^>]*>([^<]+)<\/a>/g)];
     if (!want) { assert.equal(ctas.length, 0, f); continue; }  // the pilot page's button is the form submit
@@ -32,13 +32,13 @@ test('on each page every call to action has the same label; property managers go
       assert.equal(label, wantLabel, f);
     }
   }
-  assert.ok((main(read(PM)).match(/class="btn[^"]*" href="pilot\.html"/g) || []).length >= 3, 'hero, pilot offer and final call to action');
+  assert.ok((main(read(PM)).match(/class="btn[^"]*" href="pilot\.html\?source=pm"/g) || []).length >= 3, 'hero, pilot offer and final call to action');
 });
 
 test('the page has the planned sections and no hedging copy', () => {
   const home = read(PM);
-  for (const id of ['how', 'scope', 'compare', 'approval', 'pilot', 'faq']) assert.match(home, new RegExp(`<section[^>]* id="${id}"`), id);
-  for (const bit of ['Walk the unit', "Decide (or don't)", 'Send and compare', 'Not sure? Get both prices.', 'Touch up', 'Repaint']) assert.ok(home.includes(bit), bit);
+  for (const id of ['how', 'scope', 'plan', 'pilot', 'faq']) assert.match(home, new RegExp(`<section[^>]* id="${id}"`), id);
+  for (const bit of ['Walk the unit', "Decide (or don't)", 'Email the work list', 'Not sure? Ask for both prices.', 'Touch up', 'Repaint']) assert.ok(home.includes(bit), bit);
   const t = text(home);
   assert.ok((t.match(/\bsample\b/gi) || []).length <= 1, 'only the "See a sample scope" link says sample');
   assert.doesNotMatch(t, /approximate|\babout\b|illustration/i);
@@ -92,17 +92,33 @@ test('every image and file a page points to exists; images are real, small, and 
     assert.doesNotMatch(html, /grid-bg|damage-sheet|try-colours|decide\.png|forma-loop/, f);
   }
   const imgs = (read(PM).match(/<img\b/g) || []).length;
-  assert.ok(imgs >= 9, 'phone screens and document pages are all real images');
+  assert.ok(imgs >= 5, 'phone screens are all real images');
+  assert.doesNotMatch(text(read(PM)), /compare bids|approv/i, 'MakeTurn stops at sending: no bid comparison or approval copy');
 });
 
-test('pilot page takes source from the query string: pilot, brokers or homeowners, default pilot', () => {
+test('pilot page changes questions for each persona and preserves the POST fields', () => {
   const html = read('pilot.html');
   assert.match(html, /<input type="hidden" name="source" value="pilot" id="source">/);
   const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-  for (const [search, want] of [['', 'pilot'], ['?source=brokers', 'brokers'], ['?source=homeowners', 'homeowners'], ['?source=evil', 'pilot']]) {
-    const field = { value: 'pilot' };
-    new Function('location', 'URLSearchParams', 'document', script)({ search }, URLSearchParams, { getElementById: () => field });
-    assert.equal(field.value, want, search);
+  for (const [search, want, question] of [
+    ['', 'pilot', 'When is your next turn?'],
+    ['?source=pm', 'pilot', 'When is your next turn?'],
+    ['?source=brokers', 'brokers', 'What is your next listing?'],
+    ['?source=homeowners', 'homeowners', 'Which room or project are you planning?'],
+    ['?source=evil', 'pilot', 'When is your next turn?']
+  ]) {
+    const fields = Object.fromEntries(['source', 'pilot-title', 'pilot-lede', 'project-label', 'pilot-note'].map(id => [id, { value: 'pilot', textContent: id === 'project-label' ? 'When is your next turn?' : '' }]));
+    const spans = Array.from({ length: 3 }, () => ({ textContent: '' }));
+    const headings = Array.from({ length: 3 }, () => ({ textContent: '' }));
+    new Function('location', 'URLSearchParams', 'document', script)({ search }, URLSearchParams, {
+      getElementById: id => fields[id], querySelectorAll: selector => selector.endsWith('strong') ? headings : spans
+    });
+    assert.equal(fields.source.value, want, search);
+    assert.equal(fields['project-label'].textContent, question, search);
+    if (want !== 'pilot') {
+      assert.ok(spans.every(span => span.textContent), search);
+      assert.doesNotMatch(headings.map(heading => heading.textContent).join(' '), /contractor|turn/i);
+    }
   }
 });
 
@@ -118,12 +134,13 @@ test('pilot form asks only for email, name and the next turn, and posts with sou
 test('privacy, support and terms pages are public and linked in every live footer', () => {
   const priv = read('privacy.html');
   assert.doesNotMatch(priv, /DRAFT|Draft, not yet approved|class="confirm"|privacy contact address to be added|noindex/);
-  for (const bit of ['5 December 2026', 'hello@maketurn.ai', 'Apple speech recognition', 'compass heading', 'Anthropic', 'Claude', 'under 13', 'Changes']) assert.match(priv, new RegExp(bit, 'i'), bit);
+  for (const bit of ['Effective December 2026', 'hello@maketurn.ai', 'Apple speech recognition', 'compass heading', 'Anthropic', 'Claude', 'under 13', 'Changes']) assert.match(priv, new RegExp(bit, 'i'), bit);
   for (const f of ['index.html', 'property-managers.html', 'homeowners.html', 'pilot.html', 'privacy.html', 'support.html', 'terms.html', '_shell.html']) {
     const html = read(f);
-    for (const path of ['/privacy', '/support', '/terms']) assert.match(html, new RegExp(`href="${path}"`), `${f}: ${path}`);
+    for (const path of ['/accuracy', '/privacy', '/support', '/terms']) assert.match(html, new RegExp(`href="${path}"`), `${f}: ${path}`);
   }
-  for (const bit of ['Render', 'Postgres', 'United States', 'Resend', 'do not sell', 'bid', 'approval', 'consent', 'delet']) assert.match(priv, new RegExp(bit, 'i'), bit);
+  for (const bit of ['Render', 'Postgres', 'United States', 'Resend', 'do not sell', 'older bid links', 'consent', 'delet', 'do not request owner names', 'limited period set by our hosting provider', 'Google Maps', 'USGS', 'USDA', 'San Francisco', 'Sonoma', 'when team sharing is available', 'do not share data across teams']) assert.match(priv, new RegExp(bit, 'i'), bit);
+  assert.doesNotMatch(priv, /approval|5 December/i);
 });
 
 test('copy uses no dashes as punctuation', () => {

@@ -124,3 +124,33 @@ test('a chunk over 1 MB gives 413, and bad parameters give 400', async () => {
   assert.equal((await put(team.walker, cid, uuid(), { size: 3, hash: 'zz' }, Buffer.from('abc'))).status, 400);
   assert.equal((await put(team.walker, cid, uuid(), { size: 2, hash: sha(Buffer.from('abc')) }, Buffer.from('abc'))).status, 400, 'more bytes than declared');
 });
+
+test('team storage cap rejects a new file with a clear error', async () => {
+  const team = await consented('quota');
+  process.env.TEAM_STORAGE_CAP_MB = '0.001';
+  try {
+    const data = bytes(1200);
+    const result = await put(team.walker, team.companyId, uuid(), { size: data.length, hash: sha(data) }, data);
+    assert.deepEqual([result.status, result.body.error], [413, 'team_storage_full']);
+    assert.match(result.body.message, /storage is full/i);
+  } finally { delete process.env.TEAM_STORAGE_CAP_MB; }
+});
+
+test('scan upload requires a company-scoped signature and resumes by offset', async () => {
+  process.env.TEAM_SYNC_ENABLED = 'true';
+  process.env.TEAM_UPLOAD_SIGNING_KEY = 'test-only-signing-key';
+  try {
+    const team = await consented('signed-scan');
+    const data = bytes(1500), id = uuid(), digest = sha(data);
+    const unsigned = await put(team.walker, team.companyId, id, { kind: 'scan', size: data.length, hash: digest }, data.subarray(0, 500));
+    assert.deepEqual([unsigned.status, unsigned.body.error], [403, 'invalid_upload_signature']);
+    const signed = await request(app).post(`/api/mt/files/${id}/sign`).set(auth(team.walker.session, team.companyId))
+      .send({ kind: 'scan', size: data.length, sha256: digest });
+    assert.equal(signed.status, 200);
+    const send = (offset, part) => request(app).put(`/api/mt/files/${id}?kind=scan&size=${data.length}&sha256=${digest}&offset=${offset}`)
+      .set(auth(team.walker.session, team.companyId)).set('Content-Type', 'application/octet-stream')
+      .set('X-Upload-Signature', signed.body.signature).set('X-Upload-Expires', String(signed.body.expires)).send(part);
+    assert.equal((await send(0, data.subarray(0, 500))).body.received, 500);
+    assert.equal((await send(500, data.subarray(500))).body.complete, true);
+  } finally { delete process.env.TEAM_SYNC_ENABLED; delete process.env.TEAM_UPLOAD_SIGNING_KEY; }
+});

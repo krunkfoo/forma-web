@@ -34,7 +34,7 @@ router.post('/api/scans', requireApiAuth, async (req, res) => {
     );
     res.json(rows[0]);
   } catch (err) {
-    console.error('POST /api/scans error', err);
+    console.error('POST /api/scans error');
     res.status(500).json({ error: 'Server error' });
   }
 });
@@ -73,7 +73,7 @@ router.post('/api/scans/:id/thumbnail', requireApiAuth, uploadThumb.single('thum
       [thumbUrl, req.params.id, req.user.id]);
     res.json({ thumbnail_url: thumbUrl });
   } catch (err) {
-    console.error('thumbnail upload error', err);
+    console.error('thumbnail upload error');
     res.status(500).json({ error: 'Server error' });
   }
 });
@@ -92,7 +92,7 @@ router.post('/api/scans/:id/video', requireApiAuth, uploadVideo.single('video'),
     );
     res.json({ video_url: videoUrl, job_id: rows[0].id });
   } catch (err) {
-    console.error('video upload error', err);
+    console.error('video upload error');
     res.status(500).json({ error: 'Server error' });
   }
 });
@@ -128,7 +128,7 @@ router.patch('/api/scans/:id', requireApiAuth, async (req, res) => {
     );
     res.json({ ok: true });
   } catch (err) {
-    console.error('PATCH /api/scans/:id error', err);
+    console.error('PATCH /api/scans/:id error');
     res.status(500).json({ error: 'Server error' });
   }
 });
@@ -141,7 +141,7 @@ router.get('/:id/view', requireAuth, async (req, res) => {
     if (rows[0].user_id !== req.user.id) return res.status(403).send('Forbidden');
     res.render('scan', { scan: rows[0], user: req.user });
   } catch (err) {
-    console.error('GET /scans/:id/view error', err);
+    console.error('GET /scans/:id/view error');
     res.status(500).send('Server error');
   }
 });
@@ -217,7 +217,7 @@ ${context}`;
 
     res.json({ reply: response.content[0].text });
   } catch (err) {
-    console.error('AI suggest error', err);
+    console.error('AI suggest error');
     res.status(500).json({ error: err.message || 'Server error' });
   }
 });

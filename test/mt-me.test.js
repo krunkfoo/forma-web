@@ -90,6 +90,14 @@ test('the last member deletes the company: records, files, links and responses g
   assert.equal((await request(app).get('/b/' + other.token)).status, 200);
 });
 
+test('last-member account deletion removes a saved brochure before its company', async () => {
+  const s = await soloCompany('brochure-last');
+  await db.query('INSERT INTO brochures (id, company_id, doc) VALUES ($1,$2,$3)', [uuid(), s.cid, JSON.stringify({ property: { address: 'Private address' } })]);
+  assert.equal((await del(s.me)).status, 204);
+  assert.equal(await count('SELECT COUNT(*) AS n FROM brochures WHERE company_id = $1', [s.cid]), 0);
+  assert.equal(await count('SELECT COUNT(*) AS n FROM mt_companies WHERE id = $1', [s.cid]), 0);
+});
+
 test('a shared company survives with its records, and nothing points at the deleted user', async () => {
   const team = await t.makeTeam('shared');
   const cid = team.companyId;

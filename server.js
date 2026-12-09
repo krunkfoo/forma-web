@@ -34,6 +34,7 @@ app.use('/maketurn/media', express.static(path.join(__dirname, 'public/maketurn/
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use(express.urlencoded({ extended: true }));
+app.use('/', require('./routes/mtShare'));
 app.use(['/api/links', '/api/mt/links', '/api/brochure'], express.json({ limit: '1.6mb' }));  // link and brochure payloads can be large
 app.use('/api/mt/sync', express.json({ limit: '2mb' }));  // a push batch
 app.use('/api/mt/vision/frames', express.json({ limit: '24mb' }));  // 40 base64 JPEGs, at most 400 KB each
@@ -59,6 +60,11 @@ app.get('/health', async (req, res) => {
 
 // ── Routes ──────────────────────────────────────────────────
 app.use('/', require('./routes/maketurn'));
+app.get('/team/jobs/:id', (req, res) => {
+  if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).send('Not found');
+  res.set('Cache-Control', 'private, no-store');
+  res.type('html').send(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Open Forma</title><body style="font:18px system-ui;padding:32px;max-width:480px;margin:auto"><h1>Open this job in Forma</h1><p>Your team can find it in Your spaces.</p><a href="com.raj.landscapear://team/jobs/${req.params.id}">Open Forma</a></body></html>`);
+});
 app.use('/api/mt', require('./routes/mtAuth'));
 app.use('/api/mt', require('./routes/mtMe'));
 app.use('/api/mt', require('./routes/mtSync'));
@@ -150,6 +156,12 @@ async function start() {
     await require('./db/migrate').applyMigrations();
   } catch (err) {
     console.warn('Migration warning:', err.message);
+  }
+
+  if (process.env.TEAM_SYNC_ENABLED === 'true') {
+    const purge = require('./lib/teamPurge').purgeDue;
+    purge().catch((err) => console.error('Team purge failed', err.message));
+    setInterval(() => purge().catch((err) => console.error('Team purge failed', err.message)), 3600000).unref();
   }
 
   app.listen(PORT, () => {

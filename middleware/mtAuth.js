@@ -25,9 +25,9 @@ async function requireMtSession(req, res, next) {
 // Reads X-Company-Id, loads the caller's active membership, sets req.companyId and req.role. With no roles
 // given, walker, manager and regional pass; owner_viewer never does on a data route in phase 1.
 function requireMember(...roles) {
-  const allowed = roles.length ? roles : ['walker', 'manager', 'regional'];
   return async (req, res, next) => {
     try {
+      const allowed = roles.length ? roles : ['walker', 'manager', 'regional'];
       const companyId = (req.get('X-Company-Id') || '').toLowerCase();
       if (!UUID.test(companyId)) return res.status(400).json({ error: 'company_required' });
       const m = await mt.getMembership(companyId, req.mtUser.id);

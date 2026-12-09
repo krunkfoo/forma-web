@@ -58,7 +58,7 @@ router.post('/auth/start', startLimit, wrap(async (req, res) => {
     await issueSignin(addr);
   } catch (err) {
     if (err.code === 'EMAIL_NOT_CONFIGURED') return res.status(503).json({ error: 'email_not_configured' });
-    console.error('MakeTurn sign-in email failed', err);
+    console.error('MakeTurn sign-in email failed');
     return res.status(502).json({ error: 'email_failed' });
   }
   res.json({ ok: true });
@@ -154,7 +154,7 @@ router.post('/members', requireMtSession, requireMember('regional'), wrap(async 
   if (existing) await mt.reviveMember(req.companyId, existing.id, m);
   else await mt.addMember(null, req.companyId, m);
   let emailed = true;
-  try { await issueSignin(addr); } catch (err) { emailed = false; console.error('MakeTurn invite email failed', err.message); }
+  try { await issueSignin(addr); } catch (err) { emailed = false; console.error('MakeTurn invite email failed'); }
   res.status(201).json({ member: { id: existing ? existing.id : m.id, email: addr, role: m.role, status: 'invited' }, emailed });
 }));
 

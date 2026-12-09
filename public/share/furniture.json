@@ -1,0 +1,9 @@
+{
+  "sourceNote": "Typical published dimensions in inches: IKEA US mattress size guide (king 76 × 80, queen 60 × 80); Wayfair furniture size guides for sectional sofas and six-seat dining tables. Measure the actual item and clearances before purchase.",
+  "items": {
+    "kingBed": { "label": "King bed", "widthInches": 76, "depthInches": 80 },
+    "queenBed": { "label": "Queen bed", "widthInches": 60, "depthInches": 80 },
+    "sectional": { "label": "Sectional", "widthInches": 120, "depthInches": 84 },
+    "diningTableFor6": { "label": "Dining table for 6", "widthInches": 72, "depthInches": 36 }
+  }
+}
