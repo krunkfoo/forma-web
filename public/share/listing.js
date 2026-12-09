@@ -20,4 +20,13 @@
   for (const button of document.querySelectorAll('[data-slide]')) button.addEventListener('click', () => track.scrollBy({ left: (button.dataset.slide === 'next' ? 1 : -1) * track.clientWidth, behavior: 'smooth' }));
   const toggle = document.getElementById('staging-toggle');
   if (toggle) toggle.addEventListener('click', () => { const staged = document.getElementById('staged-images'), photographed = document.getElementById('photographed-images'); staged.hidden = !staged.hidden; photographed.hidden = !staged.hidden; toggle.setAttribute('aria-pressed', String(!staged.hidden)); });
+  const share = document.getElementById('share-listing');
+  if (share) share.addEventListener('click', async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: document.title, url: location.href }); } catch (_) {}
+    } else if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(location.href);
+      share.textContent = 'Link copied';
+    }
+  });
 })();

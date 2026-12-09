@@ -5,7 +5,7 @@ const db = require('../db');
 const { requireAppKey } = require('./maketurn');
 const { requireMtSession, requireMember } = require('../middleware/mtAuth');
 const { sanitizeScan } = require('../lib/share/scan');
-const { slugFromAddress, sanitizeListing, jsonLd, suffix, states } = require('../lib/share/listing');
+const { slugFromAddress, headlineFromAddress, sanitizeListing, jsonLd, suffix, states } = require('../lib/share/listing');
 const { png: qrPng, floorPlanPng } = require('../lib/share/qr');
 const furniture = require('../public/share/furniture.json');
 
@@ -15,8 +15,9 @@ const parse = express.json({ limit: '35mb' });
 const session = [requireAppKey, requireMtSession, requireMember()];
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const validId = (id) => /^[A-Za-z0-9_-]{22,64}$/.test(id);
-const notFound = (res) => res.status(404).set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).type('html').send('<!doctype html><html lang="en"><title>Not found</title><h1>Not found</h1></html>');
-const gone = (res) => res.status(410).set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }).type('html').send('<!doctype html><html lang="en"><title>This listing is no longer available</title><h1>This listing is no longer available</h1></html>');
+const missing = (res, status) => res.status(status).set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }).render('share/missing', { gone: status === 410 });
+const notFound = (res) => missing(res, 404);
+const gone = (res) => missing(res, 410);
 const data = v => typeof v === 'string' ? JSON.parse(v) : v;
 const safeJson = v => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
 async function unpublish(share) {
@@ -137,6 +138,20 @@ async function findListing(slug, res) {
   if (tombstone.rows.length) gone(res); else notFound(res);
   return null;
 }
+router.get('/homes/sample', (req, res) => {
+  const share = { slug: 'sample', address: '482 Alder St, San Francisco' };
+  const listing = {
+    status: 'For rent', price: '$4,200/mo', beds: 3, baths: 2, measuredInteriorSqFt: 1640,
+    photos: [], stagedPhotos: [], rooms: [{ name: 'Primary bedroom', widthInches: 170, depthInches: 150 }],
+    facts: [{ label: 'Ceiling height', value: '9′0″', source: 'Sample measurement' }, { label: 'Year built', value: '1928', source: 'Sample county record' }],
+    agent: { name: 'Dana Lee', brokerage: 'Harbor Realty', phone: '(555) 014-2210' },
+  };
+  const scan = { floors: [], rooms: [], walls: [], openings: [], objects: [] };
+  const url = 'https://maketurn.ai/homes/sample';
+  const title = 'Sample listing: 3 bed, 2 bath on Alder Street';
+  res.set({ 'Cache-Control': 'public, max-age=3600', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff' });
+  res.render('share/listing', { share, listing, furniture, headline: headlineFromAddress(share.address, listing), title, description: 'Sample MakeTurn home listing with a measured plan and brochure.', url, imageUrl: '/maketurn/img/sample-living-before.svg', jsonLd: safeJson(jsonLd(share.address, listing, url, null)), scanJson: safeJson(scan), roomsJson: safeJson(listing.rooms), furnitureJson: safeJson(furniture) });
+});
 router.get('/homes/:slug', wrap(async (req, res) => {
   const share = await findListing(req.params.slug, res); if (!share) return;
   await db.query('UPDATE mt_shares SET open_count=open_count+1 WHERE id=$1', [share.id]);
@@ -145,7 +160,8 @@ router.get('/homes/:slug', wrap(async (req, res) => {
   const title = `${share.address}${listing.beds ? ` · ${listing.beds} bed` : ''} · ${listing.status}`;
   const description = listing.facts.map(f => `${f.label} ${f.value} · ${f.source}`).join('. ') || `${listing.status} at ${share.address}`;
   res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'index, follow', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' });
-  res.render('share/listing', { share, listing, furniture, title, description, url, imageUrl, jsonLd: safeJson(jsonLd(share.address, listing, url, listing.photos.length ? imageUrl : null)), scanJson: safeJson(data(share.scan)), roomsJson: safeJson(listing.rooms), furnitureJson: safeJson(furniture) });
+  const headline = headlineFromAddress(share.address, listing);
+  res.render('share/listing', { share, listing, furniture, headline, title, description, url, imageUrl, jsonLd: safeJson(jsonLd(share.address, listing, url, listing.photos.length ? imageUrl : null)), scanJson: safeJson(data(share.scan)), roomsJson: safeJson(listing.rooms), furnitureJson: safeJson(furniture) });
 }));
 router.get('/homes/:slug/qr.png', wrap(async (req, res) => { const share = await findListing(req.params.slug, res); if (!share) return; res.set({ 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' }).type('png').send(qrPng(`https://maketurn.ai/homes/${share.slug}`)); }));
 router.get('/homes/:slug/floor-plan.png', wrap(async (req, res) => { const share = await findListing(req.params.slug, res); if (!share) return; res.set({ 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' }).type('png').send(floorPlanPng(data(share.scan))); }));

@@ -18,7 +18,8 @@ test('home: approved headline, sections, persona routes and app fallback', () =>
   assert.doesNotMatch(html, /TODO: App Store URL from Raj|Free on the App Store/);
   assert.ok(html.includes("Free while in early access. Needs an iPhone Pro or iPad Pro."));
   assert.ok(html.includes("<h2>Made with MakeTurn</h2>"));
-  assert.ok(html.includes("Everything you send carries a link to the 3D and 2D plan"));
+  assert.ok(html.includes('href="/homes/sample"'));
+  assert.ok(html.includes('3 bed, 2 bath on Alder Street'));
   assert.ok((html.match(/href="\/pilot\.html\?source=homeowners"/g) || []).length >= 4);
   assert.doesNotMatch(html, /Headline options for review|class="review"|privacy\.html|Scan any space\. Get it quoted/);
 });

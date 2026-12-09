@@ -56,7 +56,7 @@
       hits[index].push({ item:o,type:'object',x:Math.min(...pts.map(q=>q.x))-8,y:Math.min(...pts.map(q=>q.y))-8,w:Math.max(...pts.map(q=>q.x))-Math.min(...pts.map(q=>q.x))+16,h:Math.max(...pts.map(q=>q.y))-Math.min(...pts.map(q=>q.y))+16 });
     }
   }
-  canvases.forEach((canvas,index) => canvas.addEventListener('click', e => { const r = canvas.getBoundingClientRect(), x=e.clientX-r.left,y=e.clientY-r.top; const found=[...hits[index]].reverse().find(h => x>=h.x && x<=h.x+h.w && y>=h.y && y<=h.y+h.h); if (!found) return; const i=found.item; alert(found.type==='wall' ? `Wall: ${feet(i.length)} long × ${feet(i.height)} high${flagged(i) ? ` · ${i.mark}` : ''}` : `${category(i)}: ${feet(i.size.x)} × ${feet(i.size.z)} × ${feet(i.size.y)} high${flagged(i) ? ` · ${i.mark}` : ''}`); }));
-  const render = () => canvases.forEach(draw);
+  canvases.forEach((canvas,index) => canvas?.addEventListener('click', e => { const r = canvas.getBoundingClientRect(), x=e.clientX-r.left,y=e.clientY-r.top; const found=[...hits[index]].reverse().find(h => x>=h.x && x<=h.x+h.w && y>=h.y && y<=h.y+h.h); if (!found) return; const i=found.item; alert(found.type==='wall' ? `Wall: ${feet(i.length)} long × ${feet(i.height)} high${flagged(i) ? ` · ${i.mark}` : ''}` : `${category(i)}: ${feet(i.size.x)} × ${feet(i.size.z)} × ${feet(i.size.y)} high${flagged(i) ? ` · ${i.mark}` : ''}`); }));
+  const render = () => canvases.forEach((canvas, index) => { if (canvas) draw(canvas, index); });
   addEventListener('resize', render); render();
 })();

@@ -12,11 +12,10 @@
     <p class="meta">Version <%= share.version %> · <%= new Date(share.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) %></p>
   </div></header>
   <main>
-    <section><h2>3D view</h2><p class="hint">Tap a wall or object for its size. Dashed shapes are suggested or assumed.</p><canvas id="view3d" aria-label="Isometric view of scan"></canvas></section>
     <section><h2>2D plan</h2><canvas id="view2d" aria-label="Floor plan of scan"></canvas></section>
     <% if (share.pdf_base64) { %><section><div class="pdf-heading"><h2>PDF</h2><a href="<%= pdfUrl %>" download="maketurn-share.pdf">Download PDF</a></div><iframe src="<%= pdfUrl %>" title="Shared PDF"></iframe></section><% } %>
   </main>
-  <footer><a href="https://maketurn.ai">Made with MakeTurn · Scan your own space, free</a></footer>
+  <footer class="made"><span><strong>Made with MakeTurn</strong><br>One walk-through, measured plan and brochure.</span><a href="/brokers">Make yours</a></footer>
   <script id="scan-data" type="application/json"><%- scanJson %></script>
   <script src="/share/viewer.js" defer></script>
 </body>

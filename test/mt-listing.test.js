@@ -74,3 +74,38 @@ test('common item sizes document their source', () => {
   assert.ok(furniture.sourceNote);
   assert.deepEqual(Object.keys(furniture.items), ['kingBed', 'queenBed', 'sectional', 'diningTableFor6']);
 });
+
+test('missing share and listing links show a useful page', async () => {
+  for (const url of ['/homes/123-nowhere', '/s/123-nowhere']) {
+    const page = await t.request(t.app).get(url);
+    assert.equal(page.status, 404);
+    assert.match(page.text, /This listing isn&#39;t here|This listing isn't here/);
+    assert.match(page.text, /It may have been taken down by the agent, or the link has a typo/);
+    assert.match(page.text, /Go to maketurn.ai/);
+    assert.match(page.text, /Listing a home\?/);
+    assert.match(page.headers['x-robots-tag'], /noindex/);
+  }
+});
+
+test('listing leads with photos, home facts, plan, and agent contact', async () => {
+  const team = await t.makeTeam('listing-layout');
+  const made = await make(team, listing({ address: '482 Alder St, San Francisco' }));
+  const page = await t.request(t.app).get(made.body.url);
+  assert.equal(page.status, 200);
+  assert.match(page.text, /3 bed, 2 bath on Alder Street/);
+  assert.match(page.text, /sq ft, measured/);
+  assert.match(page.text, /Photos/);
+  assert.match(page.text, /Floor plan/);
+  assert.match(page.text, /Ask about this home/);
+  assert.match(page.text, /Make yours/);
+  assert.ok(page.text.indexOf('Floor plan') < page.text.indexOf('Listing agent'));
+});
+
+test('sample listing is public, fictional, and has no live agent action', async () => {
+  const page = await t.request(t.app).get('/homes/sample');
+  assert.equal(page.status, 200);
+  assert.match(page.text, /3 bed, 2 bath on Alder Street/);
+  assert.match(page.text, /Sample listing/);
+  assert.match(page.headers['x-robots-tag'], /noindex/);
+  assert.doesNotMatch(page.text, /href="tel:/);
+});
