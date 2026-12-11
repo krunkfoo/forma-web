@@ -19,6 +19,7 @@ const RL = require('../lib/rateLearning');
 const bids = require('../lib/mtBids');
 const charts = require('../lib/mtCharts');
 const H = require('../lib/mtView');
+const credits = require('../lib/mtCredits');
 
 const router = express.Router();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -122,6 +123,17 @@ const load = async (req) => B.build(await mt.listRecords(req.companyId), await m
   { ownerId: req.web.ownerId, restrict: req.web.isViewer });
 
 router.get('/', (req, res) => res.redirect('/app/board'));
+
+router.get('/credits', gate, staff, wrap(async (req, res) => {
+  if (!credits.enabled()) return notice(req, res, 503, 'Photo previews are unavailable', 'Please try again later.');
+  page(req, res, 'credits', 'credits', 'Buy photo previews', { balance: await credits.balance(req.companyId), packs: Object.values(credits.PACKS) });
+}));
+router.get('/credits/:result', gate, staff, wrap(async (req, res) => {
+  if (!credits.enabled()) return notice(req, res, 503, 'Photo previews are unavailable', 'Please try again later.');
+  if (!['success', 'cancel'].includes(req.params.result)) return res.status(404).send('Not found');
+  page(req, res, 'credits-result', 'credits', req.params.result === 'success' ? 'Checkout complete' : 'Checkout canceled',
+    { result: req.params.result, balance: await credits.balance(req.companyId) });
+}));
 
 router.post('/signout', gate, wrap(async (req, res) => {
   await accounts.revokeSession(req.mtSessionId, new Date());

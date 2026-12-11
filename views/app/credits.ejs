@@ -1,0 +1,19 @@
+<%- include('_top') %>
+<div class="ph-head"><div><h1>Buy photo previews</h1><p class="sub">$2 per photo preview. Credits belong to <%= web.company.name %>.</p></div></div>
+<div class="card" style="max-width:620px"><h2>Available credits</h2><p style="font-size:28px;font-weight:800;color:var(--green)"><%= balance %></p></div>
+<div class="grid2" style="max-width:620px;margin-top:16px">
+  <% packs.forEach((pack) => { %><div class="card"><h2><%= pack.credits %> photo previews</h2><p>$<%= pack.cents / 100 %></p><button class="btn" type="button" data-pack="<%= pack.credits %>">Buy <%= pack.credits %> credits</button></div><% }) %>
+</div>
+<p id="checkout-error" role="alert" class="msg err" hidden style="margin-top:16px">Checkout could not start. Please try again.</p>
+<script>
+  document.querySelectorAll('[data-pack]').forEach(button => button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/mt/credits/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Company-Id': <%- JSON.stringify(web.company.id) %> }, credentials: 'same-origin', body: JSON.stringify({ pack: Number(button.dataset.pack) }) });
+      const data = await response.json();
+      if (!response.ok || !data.url) throw new Error('checkout');
+      window.location.assign(data.url);
+    } catch { document.getElementById('checkout-error').hidden = false; button.disabled = false; }
+  }));
+</script>
+<%- include('_bottom') %>

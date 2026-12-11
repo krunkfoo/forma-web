@@ -38,6 +38,7 @@ app.use('/', require('./routes/mtShare'));
 app.use(['/api/links', '/api/mt/links', '/api/brochure'], express.json({ limit: '1.6mb' }));  // link and brochure payloads can be large
 app.use('/api/mt/sync', express.json({ limit: '2mb' }));  // a push batch
 app.use('/api/mt/vision/frames', express.json({ limit: '24mb' }));  // 40 base64 JPEGs, at most 400 KB each
+app.use('/api/stripe', require('./routes/mtCredits').createWebhookRouter());
 app.use(express.json());
 app.use(cookieParser());
 app.use(optionalAuth);  // attach req.user if token present
@@ -71,6 +72,7 @@ app.use('/api/mt', require('./routes/mtSync'));
 app.use('/api/mt', require('./routes/mtFiles'));
 app.use('/api/mt', require('./routes/mtVision').createRouter());
 app.use('/api/mt', require('./routes/mtRedesignRender').createRouter());
+app.use('/api/mt', require('./routes/mtCredits').createRouter());
 app.use('/api/mt', require('./routes/mtProducts').createRouter());
 app.use('/api/mt', require('./routes/mtPropertyContext').createRouter());
 app.use('/api/mt', require('./routes/mtParcel').createRouter());

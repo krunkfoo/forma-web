@@ -1,9 +1,11 @@
 <%
 const NAVI = { board: 'M2 3h4v10H2zM7 3h4v6H7zM12 3h2v8h-2z', properties: 'M2 14V6l6-4 6 4v8zM6 14V9h4v5', contractors: 'M3 13l6-6M10 3a3 3 0 0 0 3 4l-6 6a2 2 0 0 1-3-3l6-6',
   brochures: 'M3 2h7l3 3v9H3zM10 2v3h3M5 8h6M5 11h4', owners: 'M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 14c0-3 3-4 6-4s6 1 6 4', reports: 'M2 14V2M2 14h12M5 11V8M8 11V5M11 11V7',
-  settings: 'M8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.5 1.5M11.5 11.5L13 13M3 13l1.5-1.5M11.5 4.5L13 3' };
+  settings: 'M8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 1v2M8 13v2M1 8h2M13 8h2M1 8h2M13 8h2M3 3l1.5 1.5M11.5 11.5L13 13M3 13l1.5-1.5M11.5 4.5L13 3',
+  credits: 'M2 4h12v9H2zM2 7h12M10 10h2' };
 const items = web.isViewer ? [['board', 'Board'], ['properties', 'Properties']]
   : [['board', 'Board'], ['properties', 'Properties'], ['brochures', 'Brochures'], ['contractors', 'Contractors'], ['owners', 'Owners'], ['reports', 'Reports'], ['settings', 'Settings']];
+if (!web.isViewer && process.env.CREDITS_ENABLED === '1') items.push(['credits', 'Photo previews']);
 const who = web.user.name || web.user.email;
 const roleName = { manager: 'Manager', regional: 'Regional manager', owner_viewer: 'Owner viewer' }[web.role] || '';
 %>

@@ -32,7 +32,7 @@ async function ready() {
 
 let ipn = 0;
 const ip = () => `10.1.${(ipn >> 8) & 255}.${ipn++ & 255}`;
-const T0 = Date.now();
+let T0 = Date.now();
 const at = (sec = 0) => new Date(T0 + sec * 1000).toISOString();
 const uuid = () => crypto.randomUUID();
 const auth = (session, companyId) => ({ Authorization: 'Bearer ' + session, ...(companyId ? { 'X-Company-Id': companyId } : {}) });
@@ -69,6 +69,8 @@ async function makeTeam(tag) {
   team.manager = await addMember(companyId, `manager@${tag}.test`, 'manager');
   team.walker = await addMember(companyId, `walker@${tag}.test`, 'walker');
   team.viewer = await addMember(companyId, `viewer@${tag}.test`, 'owner_viewer');
+  // Keep timestamps stable within a test while allowing slow full-suite startup.
+  T0 = Date.now() + 10_000;
   return team;
 }
 

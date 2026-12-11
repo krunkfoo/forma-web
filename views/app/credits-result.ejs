@@ -1,0 +1,8 @@
+<%- include('_top') %>
+<div class="card" style="max-width:620px">
+  <h1><%= result === 'success' ? 'Checkout complete' : 'Checkout canceled' %></h1>
+  <p style="margin-top:12px"><%= result === 'success' ? 'Your credits will appear after payment confirmation.' : 'No credits were purchased.' %></p>
+  <p>Current balance: <strong><%= balance %></strong></p>
+  <a class="btn" href="/app/credits">Back to photo previews</a>
+</div>
+<%- include('_bottom') %>
