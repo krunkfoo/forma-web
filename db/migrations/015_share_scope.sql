@@ -1,0 +1,1 @@
+ALTER TABLE mt_shares ADD COLUMN IF NOT EXISTS scope_lines JSONB;

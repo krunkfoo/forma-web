@@ -12,7 +12,10 @@
     <p class="meta">Version <%= share.version %> · <%= new Date(share.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) %></p>
   </div></header>
   <main>
-    <section><h2>2D plan</h2><canvas id="view2d" aria-label="Floor plan of scan"></canvas></section>
+    <% if (scopeLines.length) { %><section aria-label="Work list scope"><h2>Work list</h2><ul class="scope-lines"><% scopeLines.forEach(line => { %><li><%= line %></li><% }) %></ul></section><% } %>
+    <nav class="plan-links" aria-label="Plan views"><a href="#plan-3d">3D plan</a><a href="#plan-2d">2D plan</a></nav>
+    <section id="plan-3d"><h2>3D plan</h2><canvas id="view3d" aria-label="3D view of scan"></canvas></section>
+    <section id="plan-2d"><h2>2D plan</h2><canvas id="view2d" aria-label="Floor plan of scan"></canvas></section>
     <% if (share.pdf_base64) { %><section><div class="pdf-heading"><h2>PDF</h2><a href="<%= pdfUrl %>" download="maketurn-share.pdf">Download PDF</a></div><iframe src="<%= pdfUrl %>" title="Shared PDF"></iframe></section><% } %>
   </main>
   <footer class="made"><span><strong>Made with MakeTurn</strong><br>One walk-through, measured plan and brochure.</span><a href="/brokers">Make yours</a></footer>

@@ -503,6 +503,7 @@ async function forgetUser(c, companyId, userId) {
 // rows and the company row itself (db/mtAccounts.js deleteLinks, deleteCompany), which belong to no company_id.
 async function deleteCompany(c, companyId) {
   const { rows } = await exec(c, `SELECT link_id FROM mt_link_bindings WHERE company_id = $1`, [companyId]);
+  await exec(c, `DELETE FROM mt_redesign_render_counts WHERE company_id = $1`, [companyId]);
   await exec(c, `DELETE FROM brochures WHERE company_id = $1`, [companyId]);
   await exec(c, `DELETE FROM mt_property_purges WHERE company_id = $1`, [companyId]);
   await exec(c, `DELETE FROM mt_team_purges WHERE company_id = $1`, [companyId]);

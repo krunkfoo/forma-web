@@ -70,6 +70,7 @@ app.use('/api/mt', require('./routes/mtMe'));
 app.use('/api/mt', require('./routes/mtSync'));
 app.use('/api/mt', require('./routes/mtFiles'));
 app.use('/api/mt', require('./routes/mtVision').createRouter());
+app.use('/api/mt', require('./routes/mtRedesignRender').createRouter());
 app.use('/api/mt', require('./routes/mtProducts').createRouter());
 app.use('/api/mt', require('./routes/mtPropertyContext').createRouter());
 app.use('/api/mt', require('./routes/mtParcel').createRouter());

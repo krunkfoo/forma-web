@@ -62,3 +62,45 @@ test('consent is required, scan fields are allowlisted, and non-listing shares s
   const regularPage = await t.request(t.app).get(regular.body.url);
   assert.match(regularPage.headers['x-robots-tag'], /noindex/);
 });
+
+test('work-list page shows the sent room scope, doubtful amount, and both plan links', async () => {
+  const team = await t.makeTeam('share-scope');
+  const lines = ['Living room', 'Walls: price both, patch and paint spots, and paint the whole room.', 'Walls: about 400 sq ft (ceiling height not confirmed, assumed 8′ 0″). Please confirm on site.', 'Floor: leave as is.'];
+  const made = await send(team, { kind: 'workList', scopeLines: lines });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const page = await t.request(t.app).get(made.body.url);
+  assert.equal(page.status, 200);
+  for (const line of lines) assert.ok(page.text.includes(line), line);
+  assert.match(page.text, /id="view3d"/);
+  assert.match(page.text, /id="view2d"/);
+  assert.match(page.text, /Made with MakeTurn/);
+  const bad = await send(team, { kind: 'workList', scopeLines: ['<script>alert(1)</script>'] });
+  assert.equal(bad.status, 201);
+  assert.doesNotMatch((await t.request(t.app).get(bad.body.url)).text, /<script>alert\(1\)<\/script>/);
+});
+
+test('share email validates ownership and address, limits each sender, and reports provider failure', async () => {
+  const a = await t.makeTeam('share-mail-a'), b = await t.makeTeam('share-mail-b');
+  const made = await send(a);
+  const email = (who, id, to) => t.request(t.app).post(`/api/mt/shares/${id}/email`).set(t.auth(who.walker.session, who.companyId)).set('X-App-Key', 'test-app-key').send({ to });
+  assert.equal((await email(a, made.body.id, 'bad address')).status, 400);
+  assert.equal((await email(b, made.body.id, 'recipient@example.org')).status, 403);
+  assert.equal((await email(a, 'x'.repeat(32), 'recipient@example.org')).status, 404);
+  assert.equal((await t.request(t.app).post(`/api/mt/shares/${made.body.id}/email`).send({ to: 'recipient@example.org' })).status, 401);
+  const before = t.sent.length;
+  for (let i = 0; i < 10; i++) assert.deepEqual((await email(a, made.body.id, 'recipient@example.org')).body, { sent: true });
+  assert.equal((await email(a, made.body.id, 'recipient@example.org')).status, 429);
+  assert.equal(t.sent.length, before + 10);
+  assert.match(t.sent.at(-1).text, new RegExp(`/s/${made.body.id}`));
+  assert.match(t.sent.at(-1).text, /Measured with MakeTurn/);
+  const other = await email({ ...a, walker: a.manager }, made.body.id, 'recipient@example.org');
+  assert.equal(other.status, 200);
+  const mail = require('../lib/email');
+  const original = mail.sendEmail;
+  mail.sendEmail = async () => { throw new Error('upstream detail'); };
+  try {
+    const failed = await email({ ...a, walker: a.regional }, made.body.id, 'recipient@example.org');
+    assert.equal(failed.status, 502);
+    assert.deepEqual(failed.body, { error: 'email_failed' });
+  } finally { mail.sendEmail = original; }
+});

@@ -28,12 +28,13 @@
     <li>Pilot signup details: the name, email and next turn date you give on our site.</li>
     <li>Older bid links, and the names, contact details and answers people sent through them.</li>
   </ul>
-  <p>Scans stay on your phone. They upload only when team sharing is available and you turn it on. Photo retention settings do not delete photos yet.</p>
+  <p>Scans stay on your phone unless you choose to create a share link or turn on team sharing. A share link stores a snapshot of the scan and any PDF you include until you revoke it. Photo retention settings do not delete photos automatically.</p>
 
   <h2>What we send to others, and why</h2>
   <p><strong>County and federal services.</strong> To look up public facts and site imagery, our server sends the property's location, and nothing else, to county parcel services (San Francisco and Sonoma) and to federal map data (USGS elevation and USDA aerial imagery). The facts are year built, unit count, property type, lot and zoning. We do not request owner names from county records. The app sends the location to us in the body of a request, not in the web address. Older app versions put it in the web address, which our host's logs may hold.</p>
   <p><strong>Anthropic (Claude).</strong> When you use photo recognition, and your team has agreed to photo uploads, we send the room photos through our server to Anthropic's Claude to identify fixtures and possible issues. When you compose or revise a brochure, we send the brochure details, including the address, to Claude. We do not keep the recognition photos or Claude's replies. A brochure is stored only if you save it. Anthropic handles these requests under its own terms. Review AI results before using them.</p>
   <p><strong>Google Maps.</strong> The app uses Google Maps to show satellite imagery on your phone. Google receives the map area you view. Address suggestions come from Apple Maps.</p>
+  <p><strong>Optional Google photo previews.</strong> If photo previews are enabled and you tap “Make a photo preview,” your selected room photo and design choices are sent through our server to Google to make the preview. This feature is off unless <code>REDESIGN_RENDER_ENABLED</code> is enabled. We do not store the photo or generated preview on our server.</p>
   <p><strong>Our service providers.</strong> Company records and uploaded photos are stored in a Render Postgres database in the United States. Render also hosts our website and server. Resend sends sign-in codes, invitations and other service emails. If you use voice notes, Apple speech recognition processes them on your device. The app uses your phone's location for compass heading, to find true north, and to suggest an address. We do not track you.</p>
 
   <h2>Who can see it</h2>
@@ -44,7 +45,7 @@
 
   <h2>Deleting</h2>
   <p><strong>Your account.</strong> In the app, go to Settings and choose Delete account. This removes your account right away. If you are the last active member of your team, it also removes the team's records, photos, brochures and links. If other people remain, the team keeps its records for them.</p>
-  <p><strong>A property, unit or photo.</strong> The app has no delete button for these yet. Email <a href="mailto:hello@maketurn.ai">hello@maketurn.ai</a> from your account email and we will remove them from our servers. Deleting a property or unit also removes its photos, brochure and bid links. Removing an item inside the app only hides it for now.</p>
+  <p><strong>A property, unit or photo.</strong> Authorized team members can delete these through the service. Deleting a property or unit also removes its associated files and records; deleting a stored photo removes its file and photo record. The app does not yet offer delete buttons for these items. Email <a href="mailto:hello@maketurn.ai">hello@maketurn.ai</a> from your account email for help with deletion.</p>
   <p><strong>A whole team.</strong> When team sharing is available, a regional manager can delete the team. Its data is removed after a 30 day hold.</p>
   <p><strong>Pilot signups.</strong> Email us from the address you used and we will delete your signup.</p>
   <p><strong>Server logs.</strong> Our host keeps standard server logs for a limited period set by our hosting provider. We also count requests by IP address in memory briefly to limit abuse. Email providers may keep their own records.</p>
