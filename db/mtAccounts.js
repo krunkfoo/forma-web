@@ -69,6 +69,10 @@ const sessionByHash = async (tokenHash, now) => {
   return rows[0] || null;
 };
 
+const activeMembershipsOf = async (userId) => (await exec(null,
+  `SELECT m.role, c.name AS company_name FROM mt_memberships m
+   JOIN mt_companies c ON c.id=m.company_id WHERE m.user_id=$1 AND m.status='active' AND m.deleted_at IS NULL`, [userId])).rows;
+
 const slideSession = (id, now, expiresAt) =>
   exec(null, 'UPDATE mt_sessions SET last_used_at = $2, expires_at = $3 WHERE id = $1', [id, now, expiresAt]);
 
@@ -107,6 +111,7 @@ const deleteUser = async (c, userId, email) => {
 };
 
 module.exports = {
+  activeMembershipsOf,
   companiesOf, deleteCompany, deleteLinks, deleteUser,
   signinCount, createSignin, consumeToken, latestOpenSignin, addAttempt, consumeSignin, findOrCreateUser, userEmail,
   activateInvites, membershipsOf, createSession, sessionByHash, slideSession, revokeSession, createCompany,

@@ -38,6 +38,9 @@ app.use('/', require('./routes/mtShare'));
 app.use(['/api/links', '/api/mt/links', '/api/brochure'], express.json({ limit: '1.6mb' }));  // link and brochure payloads can be large
 app.use('/api/mt/sync', express.json({ limit: '2mb' }));  // a push batch
 app.use('/api/mt/vision/frames', express.json({ limit: '24mb' }));  // 40 base64 JPEGs, at most 400 KB each
+app.use('/api/mt/telemetry', express.json({ limit: '64kb' }));
+app.use('/api/mt/telemetry', (err, req, res, next) => err.type === 'entity.too.large'
+  ? res.status(413).json({ error: 'payload_too_large' }) : next(err));
 app.use('/api/stripe', require('./routes/mtCredits').createWebhookRouter());
 app.use(express.json());
 app.use(cookieParser());
@@ -67,6 +70,7 @@ app.get('/team/jobs/:id', (req, res) => {
   res.type('html').send(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Open Forma</title><body style="font:18px system-ui;padding:32px;max-width:480px;margin:auto"><h1>Open this job in Forma</h1><p>Your team can find it in Your spaces.</p><a href="com.raj.landscapear://team/jobs/${req.params.id}">Open Forma</a></body></html>`);
 });
 app.use('/api/mt', require('./routes/mtAuth'));
+app.use('/api/mt', require('./routes/mtTelemetry'));
 app.use('/api/mt', require('./routes/mtMe'));
 app.use('/api/mt', require('./routes/mtSync'));
 app.use('/api/mt', require('./routes/mtFiles'));
@@ -79,6 +83,7 @@ app.use('/api/mt', require('./routes/mtParcel').createRouter());
 app.use('/api/mt', require('./routes/mtSitePackage').createRouter());
 app.use('/api/brochure', require('./routes/brochureApi'));
 app.use('/app', require('./routes/mtWeb'));
+app.use('/admin', require('./routes/mtAdmin'));
 app.use('/', require('./routes/auth'));
 app.use('/projects', require('./routes/projects'));
 app.use('/', require('./routes/scans'));
@@ -166,6 +171,13 @@ async function start() {
     purge().catch((err) => console.error('Team purge failed', err.message));
     setInterval(() => purge().catch((err) => console.error('Team purge failed', err.message)), 3600000).unref();
   }
+
+  const telemetryPurge = require('./lib/telemetryPurge');
+  telemetryPurge().catch(err => console.error('Telemetry purge failed:', err.message));
+  setInterval(() => telemetryPurge().catch(err => console.error('Telemetry purge failed:', err.message)), 24 * 3600000).unref();
+  const telemetryDigest = require('./lib/telemetryDigest');
+  telemetryDigest().catch(err => console.error('Telemetry digest failed:', err.message));
+  setInterval(() => telemetryDigest().catch(err => console.error('Telemetry digest failed:', err.message)), 24 * 3600000).unref();
 
   app.listen(PORT, () => {
     console.log(`✓ Forma web running on http://localhost:${PORT}`);

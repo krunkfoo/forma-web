@@ -16,7 +16,7 @@
   <p class="lede">This policy says what MakeTurn stores, what it sends to other services, and how to delete it. It covers our website, iOS app and manager web app. Effective December 2026.</p>
 
   <h2>What we store on our servers</h2>
-  <p>You can use the app without signing in. Information you do not sync stays on your phone. When you sign in and sync, we store the items below. We keep each one until you delete it or delete your account. We have no automatic expiry yet.</p>
+  <p>You can use the app without signing in. Information you do not sync stays on your phone, except the diagnostic events described below when collection is on. When you sign in and sync, we store the items below. We keep each one until you delete it or delete your account. Diagnostic events expire separately.</p>
   <ul>
     <li>Account email, any name you give, hashed sign-in codes and links, and session records such as device name and last use.</li>
     <li>Team membership: who is in your team and each person's role.</li>
@@ -29,6 +29,10 @@
     <li>Older bid links, and the names, contact details and answers people sent through them.</li>
   </ul>
   <p>Scans stay on your phone unless you choose to create a share link or turn on team sharing. A share link stores a snapshot of the scan and any PDF you include until you revoke it. Photo retention settings do not delete photos automatically.</p>
+
+  <h2>Optional diagnostic events</h2>
+  <p>To spot stalled scans, errors and crashes, the app can send small diagnostic events: a random install ID, app build, iOS version, device model, event time and scan ID, plus counts such as walls, floors, area and duration, tracking and thermal states, error codes, shares and credit actions. These events can arrive without sign-in. If you sign in, the install's events are linked to your account and team so support staff can investigate a problem. Optional feedback you choose to submit may contain up to 500 characters of text.</p>
+  <p>Diagnostic events do not contain scan geometry, photos, video, GPS coordinates, precise location, addresses or room names. We reject location and address fields in these events. We use no third-party analytics SDK. Events are deleted after 180 days. You can turn off diagnostic collection in the app's Settings; scanning and other app features continue to work. You can also ask us to remove your diagnostic history at <a href="mailto:hello@maketurn.ai">hello@maketurn.ai</a>.</p>
 
   <h2>What we send to others, and why</h2>
   <p><strong>County and federal services.</strong> To look up public facts and site imagery, our server sends the property's location, and nothing else, to county parcel services (San Francisco and Sonoma) and to federal map data (USGS elevation and USDA aerial imagery). The facts are year built, unit count, property type, lot and zoning. We do not request owner names from county records. The app sends the location to us in the body of a request, not in the web address. Older app versions put it in the web address, which our host's logs may hold.</p>
